@@ -74,9 +74,9 @@ ordinary approval count and other rules still apply.
 
 Keep your ordinary pull-request rules: minimum approval count, stale-review
 handling, signed commits, and unrelated required checks. Keep **Require review
-from Code Owners** while trying an alpha. The [1.0 enforcement setup](docs/how-to/test-merge-queue.md)
-requires GitHub's one-at-a-time merge queue. Without that queue, keep native
-review on and use Extra CODEOWNERS as advice.
+from Code Owners** while trying an alpha. For a supported release, the
+[repository rules guide](docs/how-to/prepare-repository-rules.md) explains
+when to require the check directly and when to use a merge queue.
 
 GitHub's public contract doesn't say whether a third-party App review counts
 toward the ordinary approval minimum. It counted in a disposable repository,

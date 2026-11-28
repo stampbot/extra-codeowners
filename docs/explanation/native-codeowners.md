@@ -110,17 +110,12 @@ questions:
 - Did the pull request collect enough approvals overall?
 - Did an eligible owner satisfy each owned path?
 
-Keep GitHub's numeric approval rule for the first question. For the second,
-a supported deployment replaces only **Require review from Code Owners**.
-The branch requires a one-at-a-time merge queue and `Extra CODEOWNERS /
-approval` from the expected App. The check must pass again on the candidate.
-
-```text
-ordinary approval count is satisfied
-AND GitHub requires the one-at-a-time merge queue
-AND Extra CODEOWNERS / approval passes on the candidate from the expected App
-AND every other required rule succeeds
-```
+Keep GitHub's numeric approval rule for the first question. With a supported
+release, replace only **Require review from Code Owners**. With direct merges,
+[require `Extra CODEOWNERS / approval`](../how-to/prepare-repository-rules.md)
+on the PR head from the installed App. With a one-at-a-time queue, require
+`Extra CODEOWNERS / merge candidate` from the same App on both the PR test
+merge and the separate queue candidate.
 
 Extra CODEOWNERS doesn't alter GitHub's numeric count. In the project's live
 tests, an App-authored approving review did satisfy that count, but GitHub's
@@ -143,10 +138,11 @@ arrives. They can't protect the time before delivery.
 
 In a [disposable queue test](../maintainers/evidence/2026-11-23-candidate-checks-during-delivery-loss.md),
 GitHub waited for a fresh check on the candidate it would merge, even while
-the PR head showed an old pass. The 1.0 configuration gives each PR its own
-candidate and evaluates it only when it reaches the front. Keep native
-code-owner enforcement if you can't require that configuration. It doesn't
-follow from the test that parallel builds or grouped merges are safe.
+the PR head showed an old pass. The one-at-a-time queue gives each PR its own
+candidate and evaluates it only when it reaches the front. The test doesn't
+establish that parallel builds or grouped merges are safe. If you don't need
+a queue, read the
+[direct-merge security assumptions](threat-model.md#required-checks-without-a-merge-queue).
 
 ## Keep CODEOWNERS valid
 

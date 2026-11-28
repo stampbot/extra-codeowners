@@ -14,9 +14,9 @@ label probe under recovery work. These complete the validation tracked in
 close the other release gates.
 
 Alpha releases are for source review, shadow mode, and disposable tests.
-The 1.0 enforcement contract requires a one-at-a-time GitHub Merge Queue.
 Keep native code-owner review enabled in production until a supported release
-is available and the repository meets that contract.
+is available and the repository meets the requirements for its
+[enforcement mode](#production-enforcement-blocker).
 
 ## Available surfaces
 
@@ -29,7 +29,7 @@ is available and the repository meets that contract.
 | Container image | Signed, attested, multi-platform alpha image in GitHub Container Registry (GHCR) |
 | Helm chart | Signed alpha OCI chart in GHCR |
 | Python wheel and source distribution | Signed and attested GitHub release assets; not published to the Python Package Index (PyPI) |
-| Production code-owner enforcement | Requires a supported release and the [serial queue setup](../how-to/test-merge-queue.md) |
+| Production code-owner enforcement | Requires a supported release and a [configured enforcement mode](#production-enforcement-blocker) |
 | Hosted service | Not available |
 | `extra-codeowners-action` Marketplace Action | Not available |
 
@@ -175,21 +175,24 @@ undelivered candidate timed out, and an eligible control merged. This
 addresses the shared-head window for the tested rules in [issue #1][issue-1],
 not for a required check on the PR head alone.
 
-For 1.0, the [one-at-a-time queue decision][serial-adr] limits enforcement
-to GitHub.com repositories that can require a merge queue: organization-owned
-public repositories and private organization repositories on GitHub Enterprise
-Cloud. Candidate checks are opt-in for one repository per deployment. Require
-one build slot, one PR per merge, and passing checks on every candidate.
+For direct merges, the [required-check procedure][direct-runbook] applies
+when the repository doesn't reuse PR heads and accepts the
+[remaining timing windows][direct-limits].
+
+The [one-at-a-time queue][serial-adr] provides a separate candidate check on
+GitHub.com for organization-owned public repositories and private organization
+repositories on GitHub Enterprise Cloud. Candidate checks are opt-in for one
+repository per deployment. Require one build slot, one PR per merge,
+and passing checks on every candidate.
 Other PRs can wait without a built candidate. GitHub needs the required App
 check on the PR test merge for admission and on a separate candidate for
 merging. The repository [chooses the merge method][method-adr]. Use the
 [queue runbook][queue-runbook] to verify both stages with the method and
 release you intend to deploy.
 
-Keep **Require review from Code Owners** everywhere else. Don't make the
-PR-head check the only code-owner rule. [Issue #4][issue-4] tracks parallel
-builds and grouped merges. The supported queue doesn't make review dismissal
-atomic with a merge already in progress.
+Keep **Require review from Code Owners** where neither mode fits.
+[Issue #4][issue-4] tracks parallel builds and grouped merges. Neither mode
+makes review dismissal atomic with a merge already in progress.
 
 ## Release-evidence limits
 
@@ -216,9 +219,9 @@ where those tests apply.
 
 The [First supported release][milestone] milestone tracks release gates.
 The maintainer's deep security review is separate from automated checks.
-A passing prerelease doesn't authorize a production rollout. Use the
-[candidate check and handback procedure](../how-to/test-merge-queue.md)
-with a supported release before switching production rules.
+A passing prerelease doesn't authorize a production rollout. Verify the
+[direct-merge][direct-runbook] or [queue][queue-runbook] setup, including
+handback to native review, before switching production rules.
 The signed alpha.3 image [passed the squash queue test][issue-383]. The
 [merge-method test](../maintainers/evidence/2026-11-28-queue-merge-methods.md)
 verified rebase, merge commits, and squash from source. Repeat that test with
@@ -299,4 +302,6 @@ on this list opens or closes.
 [serial-adr]: ../explanation/adrs/2026-11-25-require-a-serial-merge-queue.md
 [method-adr]: ../explanation/adrs/2026-11-28-verify-candidates-without-choosing-merge-method.md
 [queue-runbook]: ../how-to/test-merge-queue.md
+[direct-runbook]: ../how-to/prepare-repository-rules.md
+[direct-limits]: ../explanation/threat-model.md#required-checks-without-a-merge-queue
 [issue-383]: https://github.com/stampbot/extra-codeowners/issues/383

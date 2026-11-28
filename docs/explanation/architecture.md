@@ -615,7 +615,7 @@ metrics count pending events, withdrawals, and due rechecks separately. A
 retry can move the next attempt without moving the original due time.
 
 The [serial queue decision](adrs/2026-11-25-require-a-serial-merge-queue.md)
-explains why the check on that candidate is needed for enforcement.
+explains why the queue needs a check on that candidate.
 
 The reconciler keeps each completed-pull fingerprint for whichever is longer:
 delivery retention, or one scan interval plus one recheck interval. A slow
@@ -815,8 +815,9 @@ check is invalidated.
 
 Generation fences, authority epochs, the fast path, and reconciliation all
 make that window smaller. They cannot turn a commit-scoped GitHub object into a
-pull-request-scoped one. This mismatch is why the current project must not
-replace native code-owner enforcement in production.
+pull-request-scoped one. The
+[direct-merge security assumptions](threat-model.md#required-checks-without-a-merge-queue)
+explain when a repository can rely on the PR-head check.
 
 ## CI and release path
 
@@ -917,8 +918,8 @@ commit. Conflicting, missing, or ambiguous evidence fails closed.
 
 These controls make releases repeatable. They don't change what the PR-head
 check authorizes. Use alpha releases for shadow mode and disposable tests.
-Production enforcement with a supported release needs the
-[one-at-a-time queue](../how-to/test-merge-queue.md).
+For enforcement with a supported release, see
+[repository rules](../how-to/prepare-repository-rules.md).
 
 The planned `extra-codeowners-action` should run a prebuilt, signed container
 and reuse the same evaluator and policy schema. A hosted service would add new
