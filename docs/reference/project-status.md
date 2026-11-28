@@ -222,11 +222,10 @@ The maintainer's deep security review is separate from automated checks.
 A passing prerelease doesn't authorize a production rollout. Verify the
 [direct-merge][direct-runbook] or [queue][queue-runbook] setup, including
 handback to native review, before switching production rules.
-The signed alpha.3 image [passed the squash queue test][issue-383]. The
-[merge-method test](../maintainers/evidence/2026-11-28-queue-merge-methods.md)
-verified rebase, merge commits, and squash from source. Repeat that test with
-the release you intend to deploy. Keep native review in place during
-prerelease tests.
+The [signed alpha.6 image passed direct-merge and serial queue tests](../maintainers/evidence/2026-11-28-alpha6-release-validation.md).
+The queue test covered rebase, merge commits, and squash. Verify the mode and
+method you intend to use before switching a protected branch. Keep native
+review in place during prerelease tests.
 
 The release gate rejects unreviewed changes to captured third-party records
 on either platform. [Wheel-native catalogs](native-components.md) link the
@@ -304,4 +303,3 @@ on this list opens or closes.
 [queue-runbook]: ../how-to/test-merge-queue.md
 [direct-runbook]: ../how-to/prepare-repository-rules.md
 [direct-limits]: ../explanation/threat-model.md#required-checks-without-a-merge-queue
-[issue-383]: https://github.com/stampbot/extra-codeowners/issues/383

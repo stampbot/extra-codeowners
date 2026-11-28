@@ -125,6 +125,7 @@ nav:
           - Native review handback: maintainers/evidence/2026-11-23-native-review-restored-with-queue.md
           - November queue admission and separate candidates: maintainers/evidence/2026-11-27-queue-admission-and-candidates.md
           - November queue merge methods: maintainers/evidence/2026-11-28-queue-merge-methods.md
+          - November alpha.6 release validation: maintainers/evidence/2026-11-28-alpha6-release-validation.md
       - Respond to dependency audit: how-to/respond-to-dependency-audit.md
       - Rescan a published image: how-to/rescan-published-image.md
       - Review or recover a Renovate update: how-to/manage-renovate-updates.md
