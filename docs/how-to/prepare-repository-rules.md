@@ -1,14 +1,7 @@
 # Prepare repository rules
 
-Test Extra CODEOWNERS as an alternative to native code-owner review in a
-disposable repository. Keep the ordinary approval count, stale-review rules,
-signed commits, merge restrictions, and other required checks in place.
-
-!!! warning
-    Use this procedure only in a disposable repository for now. A GitHub Check
-    Run belongs to a commit, not one pull request, so another pull request can
-    briefly inherit an earlier success for the same head. For enforcement,
-    1.0 requires a separate check on the queue's candidate commit.
+Use this procedure to require Extra CODEOWNERS without a merge queue. Rehearse
+in a disposable repository before changing a protected branch.
 
 ## Before you begin
 
@@ -19,10 +12,13 @@ signed commits, merge restrictions, and other required checks in place.
 - Let the App publish `Extra CODEOWNERS / approval` at least once so GitHub can
   offer the App as the check's expected source.
 
-If the repository uses a merge queue, or you plan to enforce policy in
-production, use the [one-at-a-time queue procedure](test-merge-queue.md)
-instead. Keep native code-owner review active if the repository can't use
-that setup or you're running a prerelease.
+For production, use a supported release. Use a fresh head commit for each PR
+and don't reuse a passing head when retargeting. Read the
+[no-queue security assumptions](../explanation/threat-model.md#required-checks-without-a-merge-queue)
+before replacing native review. If your repository can't meet those
+assumptions, use the [one-at-a-time queue](test-merge-queue.md) or keep native
+review. Keep native review on production repositories while testing a
+prerelease.
 
 ## 1. Record the current protection
 
@@ -48,7 +44,7 @@ In the applicable ruleset or branch-protection rule:
 3. Keep stale-review dismissal and latest-push approval rules.
 4. Require `Extra CODEOWNERS / approval`, selecting the Extra CODEOWNERS App as
    its expected source.
-5. Verify that GitHub applies the App requirement to the test branch. Only
+5. Verify that GitHub applies the App requirement to the target branch. Only
    then disable **Require review from Code Owners** on that branch.
 6. Verify that every unrelated check, bypass restriction, and merge rule
    still applies.
@@ -82,7 +78,7 @@ Run each case before expanding the experiment:
 | Delegated path with an App approval on an older head | Blocking. |
 | Undelegated owned path with only an App approval | Blocking until an eligible human approves. |
 | Mixed delegated and undelegated owned paths | Blocking until every effective owner set is satisfied. |
-| A second open pull request already uses the same head | Blocking rather than publishing a pull-request-specific decision on a shared commit. |
+| A second open pull request already uses the same head | The App refuses to publish a new success if it sees the other PR. GitHub may still count an earlier success. |
 | Owned non-delegable path, including ownership policy, approving-App controls, workflows, local actions, or organization guardrails | Blocking until an eligible human approves. |
 | GitHub reports the 3,000-file API maximum | Diagnostic failure because the service cannot prove that the file list is complete. |
 | GitHub or database evidence is unavailable | Blocking while durable work retries. |
@@ -91,10 +87,10 @@ Confirm that the required rule names the Extra CODEOWNERS App as its expected
 source. A workflow or another App can publish the same check name; a name-only
 rule would accept the wrong publisher.
 
-After an ordinary success, open or retarget another disposable pull request to
-the same head. Observe the inherited result before and after webhook handling.
-That inherited result is why the current check cannot protect production
-merges.
+To see the shared-head limit, use disposable PRs only. After an ordinary
+success, open or retarget another test PR to the same head. Observe the result
+before and after webhook handling. Don't treat an inherited success as an
+approval of the second PR.
 
 The [live GitHub contract fixture](run-live-github-contract.md) makes the Check
 Run transition, source selection, shared-head, retargeting, App-review, and

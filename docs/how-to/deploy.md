@@ -2,8 +2,8 @@
 
 Use this guide to deploy the self-hosted GitHub App with PostgreSQL and the
 published Helm chart. Start with the check in shadow mode. If you're using a
-supported release and want to enforce policy, follow the
-[one-at-a-time queue setup](test-merge-queue.md) after deployment.
+supported release and want to enforce policy, choose your
+[repository rules](prepare-repository-rules.md) after deployment.
 
 !!! danger
     While running an alpha, keep GitHub's native **Require review from Code

@@ -319,12 +319,14 @@ delivers an event and the service accepts it.
 Shared-head discovery paginates GitHub's commit-to-pulls endpoint and fails
 closed if it receives a 101st candidate. The service fetches and validates the
 current state of every returned candidate. The response has no completeness
-marker, so an omitted candidate remains undetectable. Live contract testing in
-issue #1 must establish whether that provider assumption is acceptable.
+marker, so an omitted candidate remains undetectable. The
+[live GitHub contract](https://github.com/stampbot/extra-codeowners/issues/1)
+observed inherited successes before invalidation.
 
-This commit-to-pull-request inheritance window still blocks production use.
-Extra CODEOWNERS does not provide native-equivalent enforcement until live
-GitHub contract testing proves the durable control against GitHub's behavior.
+Requiring a result on the head commit does not make it specific to that PR.
+See the
+[no-queue security assumptions](../explanation/threat-model.md#required-checks-without-a-merge-queue)
+before making the check required.
 
 Durable routes use mutable `owner/repository` names rather than immutable repository IDs. Each evaluation row therefore records the installation authority epoch current at enqueue time. A repository rename, transfer, or installation-owner rename advances that epoch and schedules installation-wide fan-out.
 
@@ -347,7 +349,7 @@ Removing the configured organization-policy repository from App selection create
 The worker supersedes affected evaluations and attempts to invalidate their checks. A success can remain visible between the external change, webhook acceptance, durable fan-out, and GitHub's Check Run update. Reconciliation is the recovery path for missed delivery. If access has already been removed, it may be impossible for the App to update the old check at all.
 
 The [one-at-a-time merge queue](../how-to/test-merge-queue.md) needs a
-separate check on each candidate. A passing PR-head check can satisfy the
-App requirement for queue admission, not for the final merge. The worker can
+separate check on each candidate. A passing admission check on GitHub's PR
+test merge does not satisfy the final merge requirement. The worker can
 recheck a confirmed candidate pass. It won't discover a candidate whose
 first delivery never arrived.

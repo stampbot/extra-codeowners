@@ -1,15 +1,15 @@
 # Configure a one-at-a-time merge queue
 
-Use a required merge queue when Extra CODEOWNERS replaces native code-owner
-review. GitHub checks the PR before admitting it, then checks a new commit
-before merging it. Several PRs can wait, but GitHub builds only one candidate
-at a time. The next PR needs its own candidate result.
+Use a required merge queue when GitHub needs to check a separate candidate
+for each PR. GitHub checks the PR before admitting it, then checks a new
+commit before merging it. Several PRs can wait, but GitHub builds only one
+candidate at a time. The next PR needs its own candidate result. For direct
+merges, see [Prepare repository rules](prepare-repository-rules.md).
 
 !!! warning
     Use an alpha only for a disposable queue test. The production procedure
-    requires a supported 1.0 or later release. If your repository can't use
-    the settings below, keep native code-owner review on and leave Extra
-    CODEOWNERS advisory. See the [support limits][support].
+    requires a supported 1.0 or later release. See the [support limits][support]
+    before choosing how to enforce reviews.
 
 ## Before you begin
 

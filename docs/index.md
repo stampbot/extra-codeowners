@@ -68,11 +68,10 @@ After the first check works, continue with the pieces you need:
 2. [Run the live GitHub contract fixture](how-to/run-live-github-contract.md).
 3. [Exercise the replacement rule and its rollback](how-to/prepare-repository-rules.md).
 
-To replace native review with a supported release, follow the
-[one-at-a-time merge queue setup](how-to/test-merge-queue.md). If the
-repository can't use that queue, keep native review and leave the check
-advisory. A required check on the PR head alone can be shared by unrelated
-PRs that point to the same commit.
+With a supported release, choose how to
+[require the check in your repository](how-to/prepare-repository-rules.md).
+Use the [merge queue setup](how-to/test-merge-queue.md) when GitHub needs
+to check a separate candidate for each PR.
 
 ## Configure policy
 
