@@ -174,6 +174,11 @@ ran the App workers from source against three disposable queues. GitHub used
 rebase, a merge commit, and squash, with a separate checked candidate for
 each PR. A denied rebase control never entered the queue.
 
+The [published alpha.6 test](evidence/2026-11-28-alpha6-release-validation.md)
+repeated the three queue methods with the signed image and replayed GitHub
+deliveries. It also verified that a required App check allowed a qualifying
+direct merge and blocked an out-of-scope Stampbot approval.
+
 ## Diagnostics and approval probe: November 2, 2026
 
 Alpha.65 runs on two Kubernetes nodes with shared PostgreSQL state. The
