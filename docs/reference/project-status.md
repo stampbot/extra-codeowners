@@ -1,8 +1,10 @@
 # Project status
 
-The [validation evidence](../maintainers/evidence/index.md) records which
-releases and environments have been tested. Those observations do not replace
-the release gates below.
+The self-hosted App is supported on GitHub.com. Use the
+[latest stable release][latest-stable] and follow the
+[production enforcement limits](#production-enforcement-blocker) for your
+repository. The [validation evidence](../maintainers/evidence/index.md) records
+which releases and environments were tested.
 
 The [base-refresh receipt](../maintainers/evidence/2026-11-12-base-refresh-stability.md)
 confirms stable publication after an unchanged base update and denial after
@@ -10,13 +12,11 @@ policy withdrawal on alpha.89. The
 [alpha.92 receipt][alpha92-performance] records two complete quiet cohorts,
 checkpoint continuation across an accounting deadline, and a passing direct
 label probe under recovery work. These complete the validation tracked in
-[issue #203][issue-203]; they do not establish a recovery-latency guarantee or
-close the other release gates.
+[issue #203][issue-203]. They don't establish a recovery-latency guarantee.
 
 Alpha releases are for source review, shadow mode, and disposable tests.
-Keep native code-owner review enabled in production until a supported release
-is available and the repository meets the requirements for its
-[enforcement mode](#production-enforcement-blocker).
+Keep native code-owner review enabled on production branches while evaluating
+an alpha or testing a replacement for native review.
 
 ## Available surfaces
 
@@ -26,16 +26,16 @@ is available and the repository meets the requirements for its
 | GitHub App Manifest registration | Implemented |
 | Policy evaluation and Check Run | Implemented; [live provider evidence][issue-1] covers advisory checks and a disposable one-entry queue |
 | GitHub release | Published automatically by successful `main` CI; an interrupted run may leave a draft until that run is retried |
-| Container image | Signed, attested, multi-platform alpha image in GitHub Container Registry (GHCR) |
-| Helm chart | Signed alpha OCI chart in GHCR |
+| Container image | Signed and attested multi-platform image in GitHub Container Registry (GHCR) |
+| Helm chart | Signed OCI chart in GHCR |
 | Python wheel and source distribution | Signed and attested GitHub release assets; not published to the Python Package Index (PyPI) |
-| Production code-owner enforcement | Requires a supported release and a [configured enforcement mode](#production-enforcement-blocker) |
+| Production code-owner enforcement | Supported with a stable release and a [configured enforcement mode](#production-enforcement-blocker) |
 | Hosted service | Not available |
 | `extra-codeowners-action` Marketplace Action | Not available |
 
-Current alpha releases are complete enough to run the App in shadow mode. Pin
-the image by digest, use the chart from the same version, and leave the check
-non-required. The [deployment guide](../how-to/deploy.md) covers that path.
+Use the image and chart from the same release. Pin the image by digest. The
+[deployment guide](../how-to/deploy.md) shows how to verify the artifacts
+before installing them.
 
 Legacy preview images — `ghcr.io/stampbot/extra-codeowners:main` and its
 `sha-*` and `sha256-*` companion tags — are unsupported and unsafe for
@@ -92,8 +92,8 @@ and Psycopg's libpq, OpenSSL and OpenLDAP sources, with their existing build
 recipes. These are version-matched archives, not proof of exact upstream
 binary build inputs. The [alpha.107 receipt][source-receipt] records the
 published source and notice checks that closed [issue #18][issue-18].
-[Issue #74][issue-74] tracks clean-client verification of the first
-supported release.
+The [clean-client verification of 1.0.0][stable-verification] records the
+checks for the first supported release.
 
 ### Raw container inventory
 
@@ -215,17 +215,12 @@ Other pages describe current limits and link here for open work. The closed
 the [production enforcement limits](#production-enforcement-blocker) describe
 where those tests apply.
 
-### Before a stable release
+### Release checks
 
-The [First supported release][milestone] milestone tracks release gates.
-The maintainer's deep security review is separate from automated checks.
-A passing prerelease doesn't authorize a production rollout. Verify the
-[direct-merge][direct-runbook] or [queue][queue-runbook] setup, including
-handback to native review, before switching production rules.
-The [signed alpha.6 image passed direct-merge and serial queue tests](../maintainers/evidence/2026-11-28-alpha6-release-validation.md).
-The queue test covered rebase, merge commits, and squash. Verify the mode and
-method you intend to use before switching a protected branch. Keep native
-review in place during prerelease tests.
+Before switching a protected branch to Extra CODEOWNERS, verify your
+[direct-merge][direct-runbook] or [queue][queue-runbook] setup with the stable
+release you plan to deploy. Test restoring native review as part of that
+rehearsal.
 
 The release gate rejects unreviewed changes to captured third-party records
 on either platform. [Wheel-native catalogs](native-components.md) link the
@@ -243,8 +238,6 @@ wheel-native findings.
   vulnerabilities.
 - [Issue #341][issue-341]: assess the Psycopg wheel update, including its
   bundled OpenSSL fixes and new source bindings.
-- [Issue #74][issue-74]: verify the first supported release from a clean
-  client.
 - [Issue #24][issue-24]: harden the `stampbot` organization's identity and
   new-repository defaults.
 - [Issue #10][issue-10]: enroll in the OpenSSF Best Practices program.
@@ -277,7 +270,8 @@ wheel-native findings.
 Update this page whenever an availability or safety claim changes, or an issue
 on this list opens or closes.
 
-[milestone]: https://github.com/stampbot/extra-codeowners/milestone/1
+[latest-stable]: https://github.com/stampbot/extra-codeowners/releases/latest
+[stable-verification]: https://github.com/stampbot/extra-codeowners/issues/74#issuecomment-7246847978
 [issue-1]: https://github.com/stampbot/extra-codeowners/issues/1
 [issue-2]: https://github.com/stampbot/extra-codeowners/issues/2
 [issue-3]: https://github.com/stampbot/extra-codeowners/issues/3
@@ -292,7 +286,6 @@ on this list opens or closes.
 [issue-24]: https://github.com/stampbot/extra-codeowners/issues/24
 [issue-30]: https://github.com/stampbot/extra-codeowners/issues/30
 [issue-34]: https://github.com/stampbot/extra-codeowners/issues/34
-[issue-74]: https://github.com/stampbot/extra-codeowners/issues/74
 [issue-76]: https://github.com/stampbot/extra-codeowners/issues/76
 [issue-124]: https://github.com/stampbot/extra-codeowners/issues/124
 [issue-203]: https://github.com/stampbot/extra-codeowners/issues/203

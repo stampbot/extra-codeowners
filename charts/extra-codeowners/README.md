@@ -4,6 +4,9 @@ This chart deploys the self-hosted Extra CODEOWNERS GitHub App service. The
 release workflow publishes it as an OCI chart at
 `oci://ghcr.io/stampbot/charts/extra-codeowners`.
 
+Use the [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
+for production. Use the chart and image from the same release.
+
 > [!CAUTION]
 > Alpha images and charts are for shadow mode and disposable tests. Never use
 > one to authorize production merges; keep GitHub's native **Require review
@@ -11,10 +14,11 @@ release workflow publishes it as an OCI chart at
 > `sha-*` and `sha256-*` companion tags — are unsupported and unsafe for
 > deployment. They must not be deployed, mirrored, or redistributed.
 
-For a supported release, replacing native code-owner review requires the
-[one-at-a-time merge queue](https://extra-codeowners.readthedocs.io/en/latest/how-to/test-merge-queue/).
-A check on the PR head alone isn't enough. Use the documented `extraEnv`
-settings to enable candidate checks for one repository.
+You can [require the check directly](https://extra-codeowners.readthedocs.io/en/latest/how-to/prepare-repository-rules/)
+if each PR has its own head commit and you accept the limits in that guide.
+Use a [one-at-a-time merge queue](https://extra-codeowners.readthedocs.io/en/latest/how-to/test-merge-queue/)
+if GitHub needs to check a separate candidate for each PR. For a queue, use
+the documented `extraEnv` settings to enable candidate checks for one repository.
 
 Read the
 [deployment guide](https://extra-codeowners.readthedocs.io/en/latest/how-to/deploy/),
@@ -119,16 +123,16 @@ The examples use `extra-codeowners` for both the Helm release and
 namespace. Run them in a POSIX-compatible Bash shell from an
 operator-controlled cluster-administration host.
 
-Set `VERSION` to the exact release without the leading `v`. The commands below
-resolve the multi-platform image digest and require its provenance attestation
-to come from this repository's release workflow. They apply the same check to
-the downloaded chart archive before extracting it.
+Set `VERSION` to the exact release without the leading `v`. The example uses
+`1.0.0`. The commands resolve the multi-platform image digest and verify that
+its provenance comes from this repository's release workflow. They apply the
+same check to the downloaded chart archive before extracting it.
 
 ```bash
 set -euo pipefail
 umask 077
 
-export VERSION='0.1.0-alpha.118'
+export VERSION='1.0.0'
 export IMAGE_REPOSITORY='ghcr.io/stampbot/extra-codeowners'
 export CHART_DIRECTORY="$(mktemp -d)"
 

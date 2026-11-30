@@ -10,14 +10,15 @@ GitHub's normal `CODEOWNERS` file still names people and teams. Extra
 CODEOWNERS adds a check and a separate delegation policy for Apps.
 Regular pull requests keep going to their human owners.
 
-!!! warning "Use a disposable environment"
+**1.0 is stable.** Use the [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
+to [deploy the self-hosted App](how-to/deploy.md). Start with a non-required
+check in a test repository before changing any rules on a protected branch.
 
-    Extra CODEOWNERS is pre-release software. An alpha artifact is for
-    shadow mode and disposable tests, not production enforcement or supported
-    distribution. Legacy preview images — `:main` and its `sha-*` and
-    `sha256-*` companion tags — are unsupported and unsafe for deployment.
-    Don't deploy, mirror, or redistribute them. Read the
-    [project status](reference/project-status.md) before testing the App.
+!!! warning "Use stable artifacts in production"
+
+    Use alpha releases only for testing. Don't deploy, mirror, or redistribute
+    [legacy preview images](reference/legacy-preview-inventory.md): `:main` and
+    its `sha-*` and `sha256-*` companion tags.
 
 ## Start with the decision
 
@@ -68,10 +69,10 @@ After the first check works, continue with the pieces you need:
 2. [Run the live GitHub contract fixture](how-to/run-live-github-contract.md).
 3. [Exercise the replacement rule and its rollback](how-to/prepare-repository-rules.md).
 
-With a supported release, choose how to
-[require the check in your repository](how-to/prepare-repository-rules.md).
-Use the [merge queue setup](how-to/test-merge-queue.md) when GitHub needs
-to check a separate candidate for each PR.
+If every PR has its own head commit, you can
+[require the check directly](how-to/prepare-repository-rules.md) on a stable
+release. Use the [one-at-a-time merge queue](how-to/test-merge-queue.md) if you
+need GitHub to check a separate candidate for each PR.
 
 ## Configure policy
 
@@ -99,8 +100,7 @@ The repository also contains deployment and operations guides:
 - [operate and recover](how-to/operate.md)
 - [review the architecture](explanation/architecture.md).
 
-Alpha images and chart packages are available for shadow-mode testing. They
-aren't a production-readiness claim, and there is no hosted deployment.
+The App is self-hosted. There is no hosted service or Marketplace Action.
 
 ## Look up exact behavior
 

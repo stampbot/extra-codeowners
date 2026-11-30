@@ -674,7 +674,7 @@ other reads. The REST client stores any rate limit it already received, so
 another replica knows to pause even if the assessment no longer needs that
 response.
 
-The Python modules are not a stable public API before 1.0. A future Action or
+The Python modules are not a public API. A future Action or
 hosted service should call an intentionally versioned interface rather than
 turning incidental internal imports into another compatibility contract.
 

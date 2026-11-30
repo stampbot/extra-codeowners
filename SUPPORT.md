@@ -1,8 +1,9 @@
 # Support
 
-Extra CODEOWNERS publishes alpha releases for shadow-mode testing. It has no
-supported stable release or hosted service. Maintainer support is best-effort,
-with no response-time commitment.
+Extra CODEOWNERS is a self-hosted GitHub App. Use the
+[latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
+for production and alpha releases for testing. There is no hosted service.
+Maintainers provide help as time allows, without a response-time commitment.
 
 ## Choose the right channel
 

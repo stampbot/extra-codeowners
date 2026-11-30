@@ -2,7 +2,7 @@
 
 The default Check Run name is `Extra CODEOWNERS / approval`. A required-check rule must also select the Extra CODEOWNERS App as its expected source; the name alone does not identify who published a check.
 
-This page defines the evaluator's security contract for version `0.1`. Compatibility may change before `1.0`, but no change may weaken this contract without a documented security review.
+This page defines the evaluator's security contract. No change may weaken this contract without a documented security review.
 
 ## Evaluation evidence
 
