@@ -2,8 +2,8 @@
 
 Extra CODEOWNERS is a self-hosted GitHub App. Use the
 [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
-for production and alpha releases for testing. There is no hosted service.
-Maintainers provide help as time allows, without a response-time commitment.
+for your deployment. Maintainers provide help as time allows, without a
+response-time commitment.
 
 ## Choose the right channel
 

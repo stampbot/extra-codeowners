@@ -1,24 +1,22 @@
 # Prepare repository rules
 
-Use this procedure to require Extra CODEOWNERS without a merge queue. Rehearse
-in a disposable repository before changing a protected branch.
+Require the Extra CODEOWNERS check to replace GitHub's native code-owner
+review without a merge queue.
 
 ## Before you begin
 
-- Install Extra CODEOWNERS on the test repository.
-- Configure both policy scopes and pass every negative test in the
-  [configuration guide](configure.md#5-test-the-boundary).
+- Install Extra CODEOWNERS on the repository and
+  [configure both policy files](configure.md).
 - Obtain permission to administer the applicable ruleset or branch protection.
 - Let the App publish `Extra CODEOWNERS / approval` at least once so GitHub can
   offer the App as the check's expected source.
 
-For production, use a supported release. Use a fresh head commit for each PR
-and don't reuse a passing head when retargeting. Read the
-[no-queue security assumptions](../explanation/threat-model.md#required-checks-without-a-merge-queue)
-before replacing native review. If your repository can't meet those
-assumptions, use the [one-at-a-time queue](test-merge-queue.md) or keep native
-review. Keep native review on production repositories while testing a
-prerelease.
+Use a fresh head commit for each PR and don't reuse a passing head when
+retargeting. Use a [one-at-a-time queue](test-merge-queue.md) if you need a
+separate candidate check. The
+[direct-merge limits](../explanation/threat-model.md#required-checks-without-a-merge-queue)
+explain how shared heads and check update timing affect this setup, and when
+to use native review instead.
 
 ## 1. Record the current protection
 
@@ -49,10 +47,8 @@ In the applicable ruleset or branch-protection rule:
 6. Verify that every unrelated check, bypass restriction, and merge rule
    still applies.
 
-GitHub's public documentation does not promise that a third-party App review
-counts toward the ordinary numeric approval rule. Verify that behavior in this
-disposable repository. Extra CODEOWNERS neither requires nor recommends
-removing the numeric count.
+GitHub still enforces the approval count separately. If you expect an App's
+review to satisfy the count, check that GitHub counts it on your test PR.
 
 Organization-level rulesets require Commit statuses (`statuses`) write on the
 App registration before GitHub offers the App in the expected-source selector.
@@ -69,7 +65,7 @@ AND every other required rule succeeds
 
 ## 3. Exercise the complete rule
 
-Run each case before expanding the experiment:
+Use a test repository to confirm how the branch rules apply to your policy:
 
 | Pull request | Expected Extra CODEOWNERS result |
 | --- | --- |

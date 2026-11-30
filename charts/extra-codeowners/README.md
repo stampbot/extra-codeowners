@@ -7,18 +7,11 @@ release workflow publishes it as an OCI chart at
 Use the [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
 for production. Use the chart and image from the same release.
 
-> [!CAUTION]
-> Alpha images and charts are for shadow mode and disposable tests. Never use
-> one to authorize production merges; keep GitHub's native **Require review
-> from Code Owners** rule in place. Legacy preview images — `:main` and its
-> `sha-*` and `sha256-*` companion tags — are unsupported and unsafe for
-> deployment. They must not be deployed, mirrored, or redistributed.
-
 You can [require the check directly](https://extra-codeowners.readthedocs.io/en/latest/how-to/prepare-repository-rules/)
-if each PR has its own head commit and you accept the limits in that guide.
-Use a [one-at-a-time merge queue](https://extra-codeowners.readthedocs.io/en/latest/how-to/test-merge-queue/)
-if GitHub needs to check a separate candidate for each PR. For a queue, use
-the documented `extraEnv` settings to enable candidate checks for one repository.
+if each PR has its own head commit, or configure a
+[one-at-a-time merge queue](https://extra-codeowners.readthedocs.io/en/latest/how-to/test-merge-queue/)
+to check a separate candidate for each PR. For a queue, use the documented
+`extraEnv` settings to enable candidate checks for one repository.
 
 Read the
 [deployment guide](https://extra-codeowners.readthedocs.io/en/latest/how-to/deploy/),
@@ -111,8 +104,7 @@ tag cannot change the selected bytes.
 The release workflow builds and tests `amd64` and `arm64` images on native
 runners, then publishes one multi-platform tag. It signs and attests the image
 and chart. Record the version, source revision, multi-platform digest, and
-verification result before deploying. Keep native review enforcement intact
-when testing an alpha. Use the central
+verification result before deploying. Use the
 [deployment guide](https://extra-codeowners.readthedocs.io/en/latest/how-to/deploy/)
 and [upgrade procedure][upgrade] for task steps; use this README for
 chart-specific inputs, defaults, and review constraints.
@@ -123,16 +115,18 @@ The examples use `extra-codeowners` for both the Helm release and
 namespace. Run them in a POSIX-compatible Bash shell from an
 operator-controlled cluster-administration host.
 
-Set `VERSION` to the exact release without the leading `v`. The example uses
-`1.0.0`. The commands resolve the multi-platform image digest and verify that
-its provenance comes from this repository's release workflow. They apply the
-same check to the downloaded chart archive before extracting it.
+If you already chose a release, set `VERSION` to its version without the
+leading `v`. Otherwise the example looks up the latest stable release. It
+uses the resulting version for both the image and chart, and verifies both
+artifacts against this repository's release workflow before installation.
 
 ```bash
 set -euo pipefail
 umask 077
 
-export VERSION='1.0.0'
+if [[ -z "${VERSION:-}" ]]; then
+  VERSION="$(gh api repos/stampbot/extra-codeowners/releases/latest --jq '.tag_name | ltrimstr("v")')"
+fi
 export IMAGE_REPOSITORY='ghcr.io/stampbot/extra-codeowners'
 export CHART_DIRECTORY="$(mktemp -d)"
 

@@ -1,8 +1,9 @@
 # Retained legacy images
 
-The old `main` and `sha-*` images remain public for historical reference. They
-are unsupported and unsafe for deployment. Don't deploy, mirror, or
-redistribute them. This warning is not a claim of a known vulnerability.
+The old `main` images and their `sha-*` and `sha256-*` companion tags remain
+public for historical reference. They aren't covered by the support policy.
+They predate the current release process and lack the signed notice and
+inventory bundles that stable releases include.
 
 The [2026-09-09 inventory][inventory] records their package-version IDs and
 digests, including objects that no longer have tags. It supports the retention

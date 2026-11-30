@@ -11,7 +11,6 @@ bundled with that artifact.
     does not run Alembic downgrade.
 
 Review the target release's provenance and compatibility before upgrading.
-When testing an alpha, keep native GitHub code-owner enforcement in place.
 If a branch requires candidate checks, follow the
 [native-review handback](test-merge-queue.md#return-to-native-review) before
 taking the App offline.
@@ -19,7 +18,7 @@ taking the App offline.
 If you tested an older queue prerelease, hand enforcement back to native
 review and drain the queue before upgrading. Remove its required App check.
 Then verify admission and candidate evaluation with the new release in a
-disposable repository. Leave production native review on when testing alphas.
+test repository.
 
 ## Before you begin
 

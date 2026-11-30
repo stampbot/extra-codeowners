@@ -9,113 +9,60 @@
 [![Python 3.12–3.14](https://img.shields.io/badge/python-3.12%E2%80%933.14-blue.svg)](https://www.python.org/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Extra CODEOWNERS is a self-hosted GitHub App for teams that trust automation
-to approve routine pull requests. It posts a check that can count an enrolled
-App's approval for a lockfile and still report that an application change needs
-a human code owner. If the repository opts in, the author can cover paths they
-already own.
+Extra CODEOWNERS is a self-hosted GitHub App that lets trusted automation
+approve routine pull requests without changing who owns the code. Use it in
+place of GitHub's native code-owner review rule when you want an App like
+[Stampbot](https://github.com/dannysauer/stampbot) to approve a lockfile update
+while code owners still review application changes.
 
-People and teams stay in GitHub's standard `CODEOWNERS` file. A separate
-policy says which Apps may cover which owners and paths.
+## Get started
 
-**1.0 is stable.** Start with the [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
-and the [deployment guide](docs/how-to/deploy.md). Try the check on a test
-repository before making it required. Use alpha builds for testing only. Don't
-deploy, mirror, or redistribute the [unsupported legacy preview images](docs/reference/legacy-preview-inventory.md).
+1. [Deploy the App](docs/how-to/deploy.md) with the
+   [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest).
+2. [Enroll an approving App and delegate paths](docs/how-to/configure.md).
+3. [Require the Extra CODEOWNERS check](docs/how-to/prepare-repository-rules.md),
+   or [configure it for a one-at-a-time merge queue](docs/how-to/test-merge-queue.md).
 
 ## Why this exists
 
-GitHub's **Require review from Code Owners** rule understands people and
-teams. It doesn't let a GitHub App stand in for them.
+GitHub's **Require review from Code Owners** rule accepts people and teams,
+not App approvals. Extra CODEOWNERS reads your `CODEOWNERS` file and accepts
+an enrolled App's approval where your policy delegates it. A lockfile
+delegation doesn't give Stampbot approval rights over the rest of the pull
+request. Each set of owners still needs coverage.
 
-That becomes awkward when an App such as
-[Stampbot](https://github.com/dannysauer/stampbot) already knows that a pull
-request is routine. Stampbot can approve a policy-compliant `uv.lock` update,
-for example, but GitHub still waits for a human code owner.
-
-Extra CODEOWNERS evaluates that one decision. It checks each distinct set of
-owners separately:
-
-```text
-appropriate human CODEOWNER approval
-                  OR
-opt-in: eligible pull-request author
-                  OR
-enrolled App approval + matching delegation
-                  │
-                  ▼
-       Extra CODEOWNERS / approval
-```
-
-Every owner set represented by an owned path must pass. One pull request may
-use a human approval for one owner set and an App approval for another. An App
-approval qualifies only when all of these are true:
-
-- the organization enrolled that exact App identity
-- the repository opted in
-- the delegation covers the changed path and effective CODEOWNER
-- any required labels are present
-- the approval applies to the current pull-request head
-- no organization or built-in guardrail makes the path human-only
-
-A pull request that mixes delegated and undelegated owned paths still needs
-human coverage for each undelegated owner set. A path with no effective
-`CODEOWNERS` match creates no code-owner requirement, although the repository's
-ordinary approval count and other rules still apply.
+Repositories can also opt in to counting the author for paths they already
+own. See [how approvals are evaluated](docs/reference/checks.md) for details.
 
 ## What stays in GitHub
 
-Keep your ordinary pull-request rules: minimum approval count, stale-review
-handling, signed commits, and unrelated required checks. Leave **Require review
-from Code Owners** on until you've tested the replacement. With a stable
-release, you can [require the check directly](docs/how-to/prepare-repository-rules.md)
-if each PR has its own head commit and your team accepts the limits below. If
-you need GitHub to check a separate candidate for each PR, use a
-[one-at-a-time merge queue](docs/how-to/test-merge-queue.md).
+Extra CODEOWNERS posts a check. It doesn't submit reviews or merge pull
+requests. GitHub still enforces your minimum approval count, stale-review
+settings, and other requirements.
 
-GitHub's public contract doesn't say whether a third-party App review counts
-toward the ordinary approval minimum. It counted in a disposable repository,
-but test your own rules before relying on that behavior. The
-[native CODEOWNERS comparison](docs/explanation/native-codeowners.md#what-changes-in-repository-rules)
-explains how the review count and the check differ.
-
-The App doesn't submit reviews, merge pull requests, grant another App access,
-or edit `CODEOWNERS`. It reads GitHub evidence and publishes Check Runs.
-
-### Read the check as a policy result, not a review
-
-Extra CODEOWNERS appears in GitHub's checks area, while GitHub's ordinary
-approval count appears in the review area. Keep a normal minimum-review rule
-when you need one; a successful Extra CODEOWNERS check is not itself a GitHub
-review. Review the check's expected source and its explanatory output with the
-same care as a required review rule, especially while contributors are learning
-the different UI.
-
-When someone dismisses an approval, GitHub can still show the old pass until
-the App learns about the change and resets the check. Reconciliation can repair
-a missed event, but it can't make dismissal and merging happen together.
-
-GitHub attaches checks to commits, not pull requests. If two PRs share a head
-commit, both can show the same pass even when their policies or approvals
-differ. In a [live queue test](docs/maintainers/evidence/2026-11-23-candidate-checks-during-delivery-loss.md),
-GitHub waited for a separate check on the commit it would merge. Waiting PRs
-each need their own result when they reach the front. A pass on the PR head
-alone can't enforce that distinction.
+GitHub attaches checks to commits, so two pull requests that share a head
+commit can share a result. Use a fresh head for each pull request, or use a
+one-at-a-time merge queue to check a separate candidate for each PR. If someone
+dismisses a review, the previous result can remain visible until the App updates
+it. The [native CODEOWNERS comparison](docs/explanation/native-codeowners.md)
+explains these limits and how GitHub counts reviews.
 
 ## How delegation is split
 
-Extra CODEOWNERS deliberately requires two policy scopes.
+Your existing `CODEOWNERS` file still names the people and teams that own
+each path. App delegation uses two policy files. By default, both are named
+`.github/extra-codeowners.toml`, but they live in different repositories:
 
-| Source | Decides |
-| --- | --- |
-| `CODEOWNERS` | Which people or teams own each path |
-| Organization policy | Which Apps are trusted at all, plus paths no App may cover |
-| Repository policy | Which enrolled App may cover which owner and path in this repository |
+| Policy file | Default repository | Decides |
+| --- | --- | --- |
+| Organization policy | The organization's `.github` repository | Which Apps may approve and which paths stay human-only |
+| Repository policy | The repository the policy applies to | Which paths and owners an enrolled App can cover |
 
 The repository policy can narrow organization policy, but it can't enroll an
 App or weaken an organization guardrail.
 
-Here is the smallest useful repository policy:
+This repository policy lets an enrolled App approve changes to `uv.lock`
+for the platform team when the PR has the `automation-approved` label:
 
 ```toml
 schema_version = 1
@@ -129,11 +76,9 @@ required_labels = ["automation-approved"]
 ```
 
 The `app` value is an alias from the organization policy's `[apps.<alias>]`
-table. That organization entry binds the alias to the App's immutable numeric
-ID, public slug, and bot-user ID. The names above are examples; use the
-validated files under [`examples/policy/`](examples/policy/) as your starting
-point. The [configuration guide](docs/how-to/configure.md) covers both scopes,
-path matching, labels, built-in protected files, and the insecure escape hatch.
+table. Start with the [example policy files](examples/policy/) and use the
+[configuration guide](docs/how-to/configure.md) for path matching, labels,
+and protected paths.
 
 ## Run the project locally
 
@@ -155,13 +100,8 @@ mise run bootstrap
 mise run test
 ```
 
-A successful run ends with the test suite passing. It doesn't register a
-GitHub App or prove the live GitHub contracts.
-
-To publish a check in a test repository, follow the
-[first-check tutorial](docs/tutorials/development-installation.md). To run the
-published App on Kubernetes, use the [deployment guide](docs/how-to/deploy.md)
-and pin the image by digest.
+To see a Check Run on GitHub from your local checkout, follow the
+[first-check tutorial](docs/tutorials/development-installation.md).
 
 ## Documentation
 
@@ -169,9 +109,9 @@ These are the shortest routes into the manual:
 
 | I want to… | Read |
 | --- | --- |
-| Find out what works today | [Project status](docs/reference/project-status.md) |
+| See supported integrations and plans | [Project status](docs/reference/project-status.md) |
 | Decide whether the trust model fits | [Native CODEOWNERS comparison](docs/explanation/native-codeowners.md) and [threat model](docs/explanation/threat-model.md) |
-| Run a disposable live test | [First-check tutorial](docs/tutorials/development-installation.md) |
+| Publish your first check | [First-check tutorial](docs/tutorials/development-installation.md) |
 | Enroll an App and delegate paths | [Configuration guide](docs/how-to/configure.md) |
 | Diagnose a check | [Troubleshooting guide](docs/how-to/troubleshoot-check.md) |
 | Review deployment and operations | [Deployment guide](docs/how-to/deploy.md) and [operations guide](docs/how-to/operate.md) |
@@ -188,10 +128,7 @@ The full manual is on
 
 Use the [support policy](SUPPORT.md) for questions and operational incidents.
 Report vulnerabilities privately under the [security policy](SECURITY.md).
-The security policy links the current VEX and explains its reviewed package
-claims and remaining native-library coverage gaps.
-The project also publishes its [governance](GOVERNANCE.md),
-[changelog](CHANGELOG.md), and
-[maintainer documentation](docs/maintainers/index.md).
+See the [changelog](CHANGELOG.md) for release history and
+[governance](GOVERNANCE.md) for how the project makes decisions.
 
 Extra CODEOWNERS is licensed under the [Apache License 2.0](LICENSE).
