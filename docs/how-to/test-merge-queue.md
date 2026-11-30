@@ -135,13 +135,10 @@ review.
 
 ## 4. Switch a protected branch to candidate checks
 
-Do not use a prerelease for this step. After the disposable tests pass,
-deploy the supported release and configure the production repository using
-steps 1 and 2. Record its rules before changing them and keep native review
-on. Confirm a human-approved PR gets a candidate result from the expected
-App and that the other required checks report on that candidate. If GitHub
-doesn't enforce the queue and App requirement or you can't verify the result,
-stop and leave native review in place.
+Record the existing rules. Deploy the stable release and apply steps 1 and 2
+to the protected repository. Confirm a human-approved PR gets a candidate
+result from the expected App and that the other required checks report on
+that candidate.
 
 When the queue and required check are active, disable only **Require review
 from Code Owners**. Read back the rules to confirm the review count, queue,

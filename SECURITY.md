@@ -29,17 +29,13 @@ promise a response or remediation time.
 
 ## Supported versions
 
-Version [1.0.0](https://github.com/stampbot/extra-codeowners/releases/tag/v1.0.0)
-is the first supported release. Only the latest stable minor line receives
-security fixes. Run the latest patch in that line; the
+Only the latest stable minor line receives security fixes. Run the
 [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
-is listed on GitHub.
+to get those fixes.
 
-Use alpha releases for non-required testing only. Pull-request builds are not
-releases. Legacy preview images — `:main` and its `sha-*` and `sha256-*`
-companion tags — are unsupported and unsafe for deployment. They lack the
-signed notice and inventory bundles of current releases. This warning does
-not assert a known vulnerability.
+Alpha releases and pull-request builds are outside the support policy. The
+[legacy image inventory](docs/reference/legacy-preview-inventory.md) records
+which older images predate the current release process.
 
 ## What to report
 
@@ -77,9 +73,7 @@ Operators own the deployment boundary. In particular:
 - apply updates and rehearse credential rotation and database recovery.
 
 The [deployment guide](docs/how-to/deploy.md) and
-[operations guide](docs/how-to/operate.md) cover those procedures. Alpha
-releases can change interfaces or database compatibility without a stable
-release's compatibility guarantees.
+[operations guide](docs/how-to/operate.md) cover those procedures.
 
 ## Vulnerability statements
 

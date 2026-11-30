@@ -1,10 +1,10 @@
 # Project status
 
-The self-hosted App is supported on GitHub.com. Use the
-[latest stable release][latest-stable] and follow the
-[production enforcement limits](#production-enforcement-blocker) for your
-repository. The [validation evidence](../maintainers/evidence/index.md) records
-which releases and environments were tested.
+The self-hosted App supports direct merges and one-at-a-time merge queues on
+GitHub.com. Use the [latest stable release][latest-stable] and choose the
+[enforcement mode](#production-enforcement-blocker) that fits your repository.
+The [validation evidence](../maintainers/evidence/index.md) records which
+releases and environments were tested.
 
 The [base-refresh receipt](../maintainers/evidence/2026-11-12-base-refresh-stability.md)
 confirms stable publication after an unchanged base update and denial after
@@ -14,17 +14,13 @@ checkpoint continuation across an accounting deadline, and a passing direct
 label probe under recovery work. These complete the validation tracked in
 [issue #203][issue-203]. They don't establish a recovery-latency guarantee.
 
-Alpha releases are for source review, shadow mode, and disposable tests.
-Keep native code-owner review enabled on production branches while evaluating
-an alpha or testing a replacement for native review.
-
 ## Available surfaces
 
 | Surface | Status |
 | --- | --- |
 | Source checkout | Available for development and evaluation |
 | GitHub App Manifest registration | Implemented |
-| Policy evaluation and Check Run | Implemented; [live provider evidence][issue-1] covers advisory checks and a disposable one-entry queue |
+| Policy evaluation and Check Runs | Supports advisory and required checks; see [live validation results](../maintainers/live-validation.md) |
 | GitHub release | Published automatically by successful `main` CI; an interrupted run may leave a draft until that run is retried |
 | Container image | Signed and attested multi-platform image in GitHub Container Registry (GHCR) |
 | Helm chart | Signed OCI chart in GHCR |
@@ -37,14 +33,9 @@ Use the image and chart from the same release. Pin the image by digest. The
 [deployment guide](../how-to/deploy.md) shows how to verify the artifacts
 before installing them.
 
-Legacy preview images — `ghcr.io/stampbot/extra-codeowners:main` and its
-`sha-*` and `sha256-*` companion tags — are unsupported and unsafe for
-deployment. They predate the immutable release pipeline. Their signatures and
-provenance verify, but they lack the complete release and corresponding-source
-evidence required for a supported artifact. Don't deploy, mirror, or
-redistribute them. This is not a claim of a known vulnerability. The
-[legacy inventory](legacy-preview-inventory.md) records all 81 retained objects;
-[issue #30][issue-30] holds the retention decision.
+The [legacy image inventory](legacy-preview-inventory.md) records the 81
+objects retained from before the immutable release pipeline.
+[Issue #30][issue-30] holds the retention decision.
 
 ## Release behavior
 
@@ -81,19 +72,17 @@ request or version file is needed. See the
 [contributor guide](https://github.com/stampbot/extra-codeowners/blob/main/CONTRIBUTING.md#choose-a-release-channel)
 for the exact merge-message procedure.
 
-These controls describe what the workflow publishes. They do not make an alpha
-a supported production release. Starting with the first release containing the
-notice-bundle workflow, it also publishes signed, attested per-platform
-[recipient notice bundles](recipient-notices.md). Releases containing the
-source delivery workflows also retain [source archives](source-archives.md)
-for CPython, installed Debian packages, locked Python distributions and
-reviewed wheel-native components. The latter include Cryptography's OpenSSL
-and Psycopg's libpq, OpenSSL and OpenLDAP sources, with their existing build
-recipes. These are version-matched archives, not proof of exact upstream
+Releases include signed, attested per-platform
+[recipient notice bundles](recipient-notices.md) and
+[source archives](source-archives.md) for CPython, installed Debian packages,
+locked Python distributions, and reviewed wheel-native components. The
+wheel-native archives include Cryptography's OpenSSL and Psycopg's libpq,
+OpenSSL and OpenLDAP sources, with their existing build recipes. These are
+version-matched archives, not proof of exact upstream
 binary build inputs. The [alpha.107 receipt][source-receipt] records the
 published source and notice checks that closed [issue #18][issue-18].
-The [clean-client verification of 1.0.0][stable-verification] records the
-checks for the first supported release.
+The [clean-client verification record][stable-verification] shows the checks
+run against the 1.0.0 artifacts.
 
 ### Raw container inventory
 
@@ -203,6 +192,11 @@ duty. The project also needs recurring scans of already-published digests
 because a clean release-day scan cannot see tomorrow's disclosure.
 [Remaining work](#remaining-work) lists the tracking issues.
 
+The release gate checks for changes to captured third-party records on both
+platforms. The [wheel-native catalogs](native-components.md) link those
+libraries to their sources. Use the raw and VEX-applied reports to review
+findings on the bundled libraries separately from the image gate result.
+
 ## Planned distributions
 
 The self-hosted GitHub App comes first. A packaged Marketplace Action and a
@@ -214,19 +208,6 @@ Other pages describe current limits and link here for open work. The closed
 [provider verification issue][issue-1] records the tested GitHub behavior;
 the [production enforcement limits](#production-enforcement-blocker) describe
 where those tests apply.
-
-### Release checks
-
-Before switching a protected branch to Extra CODEOWNERS, verify your
-[direct-merge][direct-runbook] or [queue][queue-runbook] setup with the stable
-release you plan to deploy. Test restoring native review as part of that
-rehearsal.
-
-The release gate rejects unreviewed changes to captured third-party records
-on either platform. [Wheel-native catalogs](native-components.md) link the
-reviewed libraries to retained sources. Check the separate raw and VEX-applied
-reports for findings on those copies. A passing image gate doesn't clear
-wheel-native findings.
 
 ### Hardening and verification
 

@@ -110,17 +110,17 @@ questions:
 - Did the pull request collect enough approvals overall?
 - Did an eligible owner satisfy each owned path?
 
-Keep GitHub's numeric approval rule for the first question. With a supported
-release, replace only **Require review from Code Owners**. With direct merges,
+Keep GitHub's numeric approval rule for the first question. Replace only
+**Require review from Code Owners**. With direct merges,
 [require `Extra CODEOWNERS / approval`](../how-to/prepare-repository-rules.md)
 on the PR head from the installed App. With a one-at-a-time queue, require
 `Extra CODEOWNERS / merge candidate` from the same App on both the PR test
 merge and the separate queue candidate.
 
-Extra CODEOWNERS doesn't alter GitHub's numeric count. In the project's live
-tests, an App-authored approving review did satisfy that count, but GitHub's
-public documentation doesn't promise it. Test the behavior in your disposable
-repository and keep the numeric rule.
+An App-authored approving review satisfied GitHub's numeric count in
+[live tests](../maintainers/live-validation.md#githubs-check-contract).
+GitHub doesn't document that behavior, and a passing Extra CODEOWNERS check
+doesn't itself count as a review.
 
 The [merge queue guide](../how-to/test-merge-queue.md) gives the
 complete test and rollback procedure.

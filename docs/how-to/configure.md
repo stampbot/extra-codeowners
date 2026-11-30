@@ -4,9 +4,8 @@ Extra CODEOWNERS uses two policy files. Organization policy says which GitHub
 Apps may be trusted at all. Repository policy opts one repository in and gives
 an enrolled App a smaller, explicit scope.
 
-This guide enrolls one App and delegates a few low-risk paths. Complete the
-[first-check tutorial](../tutorials/development-installation.md)
-first if you do not already have a test service.
+This guide enrolls an App and delegates paths to it. If the checker App isn't
+running yet, start with the [deployment guide](deploy.md).
 
 ## Before you begin
 

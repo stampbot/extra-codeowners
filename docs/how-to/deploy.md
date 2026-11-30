@@ -1,23 +1,13 @@
 # Deploy the GitHub App
 
 Use this guide to deploy the self-hosted GitHub App with PostgreSQL and the
-published Helm chart. Deploy a stable release for production. Start with a
-non-required check on a test repository, then choose your
-[repository rules](prepare-repository-rules.md) once you've verified that the
-check passes and fails where you expect it to.
-
-!!! danger
-    While running an alpha, keep GitHub's native **Require review from Code
-    Owners** rule on production repositories. Do not
-    deploy, mirror, or redistribute legacy preview images: `:main` and its
-    `sha-*` and `sha256-*` companion tags. They are unsupported and unsafe for
-    deployment because they predate the immutable release pipeline.
+published Helm chart. Once the App is running, configure
+[repository rules](prepare-repository-rules.md) to require its check.
 
 ## Choose one release
 
-Choose an exact version from the
-[latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
-on GitHub. Use the same version everywhere:
+Use the image and chart from the same
+[stable release](https://github.com/stampbot/extra-codeowners/releases/latest):
 
 - container image: `ghcr.io/stampbot/extra-codeowners:VERSION`
 - Helm chart: `oci://ghcr.io/stampbot/charts/extra-codeowners`
@@ -34,26 +24,18 @@ If the release contains a reviewed VEX claim, the same release includes
 attestation binds that statement to the multi-platform image digest. Use that
 asset with the released digest, not a statement from a newer source checkout.
 
-Set `VERSION` to the release you chose, without the leading `v`. The example
-uses `1.0.0`. Don't use a floating tag. Resolve and record the multi-platform
-image digest before you change the cluster, and set the chart's `image.digest`
-to that value.
-
-The released chart sets its `appVersion` to the same version and uses it as the
-default image tag. Confirm that before installation:
+Run the release commands in Bash with Helm and an authenticated GitHub CLI.
+This example looks up the latest stable release and uses that numbered
+version for both artifacts. To use a different release, set `VERSION` to its
+version without the `v` instead of running the lookup.
 
 ```bash
-export VERSION='1.0.0'
-helm show chart \
-  oci://ghcr.io/stampbot/charts/extra-codeowners \
-  --version "$VERSION"
+VERSION="$(gh api repos/stampbot/extra-codeowners/releases/latest --jq '.tag_name | ltrimstr("v")')" &&
+  helm show chart oci://ghcr.io/stampbot/charts/extra-codeowners --version "$VERSION"
 ```
 
-The output must show `version` and `appVersion` equal to `VERSION`. Check the
-matching GitHub release before continuing. The release workflow signs and
-attests the image, chart, and Python artifacts, but verification is still the
-operator's job. A workflow file by itself does not prove that publication
-finished.
+The output shows `version` and `appVersion` equal to `VERSION`. The chart
+uses `appVersion` as the default image tag.
 
 Require GitHub to report the release as published and immutable:
 
@@ -333,18 +315,17 @@ least one replica's
 recent timestamp. Investigate any `partial` or `failure` result before treating
 reconciliation as healthy.
 
-Then use a disposable repository with test policy:
+Confirm that the App can publish a check to GitHub:
 
-1. Open a pull request that changes an owned path.
+1. Open a test pull request that changes an owned path.
 2. In the App's **Advanced** settings, confirm a successful
    `pull_request.opened` delivery.
 3. Confirm that the expected App publishes the check on the current head.
 4. Redeliver the same delivery and confirm it does not create duplicate work.
-5. Complete every negative test in
-   [Prepare repository rules](prepare-repository-rules.md#3-exercise-the-complete-rule).
 
-Passing these checks does not close the commit-scoped Check Run limitation.
-Do not use the result to authorize production merges.
+Use the [repository rules guide](prepare-repository-rules.md) to replace the
+native code-owner rule, or the [merge queue guide](test-merge-queue.md) to
+require checks on queue candidates.
 
 ## Roll back or mitigate
 

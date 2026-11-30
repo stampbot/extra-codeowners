@@ -6,25 +6,25 @@ built for teams whose automation, such as
 [Stampbot](https://github.com/dannysauer/stampbot), already has its own policy
 for approving routine work.
 
-GitHub's normal `CODEOWNERS` file still names people and teams. Extra
-CODEOWNERS adds a check and a separate delegation policy for Apps.
-Regular pull requests keep going to their human owners.
+## Get started
 
-**1.0 is stable.** Use the [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
-to [deploy the self-hosted App](how-to/deploy.md). Start with a non-required
-check in a test repository before changing any rules on a protected branch.
+1. [Deploy the self-hosted App](how-to/deploy.md) with the
+   [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest).
+2. [Enroll an approving App and delegate paths](how-to/configure.md).
+3. [Require the check directly](how-to/prepare-repository-rules.md), or
+   [configure a one-at-a-time merge queue](how-to/test-merge-queue.md) to check
+   a separate candidate for each pull request.
 
-!!! warning "Use stable artifacts in production"
+If you want to run the App from source, the
+[first-check tutorial](tutorials/development-installation.md) shows how to
+register it and publish a check from a local checkout. Use the
+[App Manifest guide](how-to/register-app.md) if you prefer to register the App
+using a manifest.
 
-    Use alpha releases only for testing. Don't deploy, mirror, or redistribute
-    [legacy preview images](reference/legacy-preview-inventory.md): `:main` and
-    its `sha-*` and `sha256-*` companion tags.
+## What the check covers
 
-## Start with the decision
-
-Before you register anything, make sure this is the rule you want. Extra
-CODEOWNERS evaluates each distinct effective owner set separately. For each
-owner set, the `Extra CODEOWNERS / approval` check accepts any of these:
+Keep people and teams in GitHub's `CODEOWNERS` file. For each set of owners
+affected by a pull request, `Extra CODEOWNERS / approval` accepts:
 
 - an appropriate human CODEOWNER approves the current head
 - an enrolled App approves the current head and its delegation matches the
@@ -35,48 +35,15 @@ Every owner set must pass. A pull request may use human evidence for one set
 and App evidence for another. Paths with no effective `CODEOWNERS` match create
 no code-owner requirement.
 
-The check evaluates the decision behind GitHub's **Require review from Code
-Owners** rule. Leave that rule enabled while trying an alpha. The check
-doesn't replace your minimum approval count, stale-review setting,
-signed-commit policy, or other required checks.
-
-GitHub doesn't publicly promise that a third-party App review counts toward
-the ordinary approval minimum. It did in the project's
-[live tests](maintainers/live-validation.md#githubs-check-contract), but a
-nonzero minimum could still keep a pull request blocked after the Extra
-CODEOWNERS check succeeds. Test that combination in a disposable repository
-before relying on it.
-
-Read the [native CODEOWNERS comparison](explanation/native-codeowners.md) for
-the full decision model. The [threat model](explanation/threat-model.md)
-explains what the App trusts and where it fails closed.
-
-## Try one check
-
-Choose one setup path. The
-[first-check tutorial](tutorials/development-installation.md) manually creates
-the checker App, starts from a clean checkout, and ends with a real Check Run in
-a disposable organization. It uses a human approval first, which separates App
-setup problems from delegation problems.
-
-If you prefer GitHub's App Manifest flow, use the
-[App Manifest registration guide](how-to/register-app.md) instead of the tutorial's
-manual registration steps.
-
-After the first check works, continue with the pieces you need:
-
-1. [Enroll an approving App and delegate paths](how-to/configure.md).
-2. [Run the live GitHub contract fixture](how-to/run-live-github-contract.md).
-3. [Exercise the replacement rule and its rollback](how-to/prepare-repository-rules.md).
-
-If every PR has its own head commit, you can
-[require the check directly](how-to/prepare-repository-rules.md) on a stable
-release. Use the [one-at-a-time merge queue](how-to/test-merge-queue.md) if you
-need GitHub to check a separate candidate for each PR.
+This check replaces GitHub's **Require review from Code Owners** rule. Your
+minimum approval count, stale-review setting, and other required checks stay
+in GitHub. The [native CODEOWNERS comparison](explanation/native-codeowners.md)
+explains which results belong to a commit and which rules still apply to the
+pull request.
 
 ## Configure policy
 
-Policy administrators work with two files:
+In addition to `CODEOWNERS`, configure App delegation with two policy files:
 
 - organization policy enrolls Apps by immutable identity and sets guardrails
 - repository policy opts in and grants narrower path-and-owner delegations
@@ -99,8 +66,6 @@ The repository also contains deployment and operations guides:
 - [upgrade, back up, and restore](how-to/upgrade.md)
 - [operate and recover](how-to/operate.md)
 - [review the architecture](explanation/architecture.md).
-
-The App is self-hosted. There is no hosted service or Marketplace Action.
 
 ## Look up exact behavior
 

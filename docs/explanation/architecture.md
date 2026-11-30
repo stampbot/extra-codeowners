@@ -916,10 +916,8 @@ chart artifact instead of publishing a second release. It also verifies GitHub
 provenance and Sigstore signatures against the release workflow and original
 commit. Conflicting, missing, or ambiguous evidence fails closed.
 
-These controls make releases repeatable. They don't change what the PR-head
-check authorizes. Use alpha releases for shadow mode and disposable tests.
-For enforcement with a supported release, see
-[repository rules](../how-to/prepare-repository-rules.md).
+These controls make releases repeatable. Operators set enforcement separately
+in the [repository rules](../how-to/prepare-repository-rules.md).
 
 The planned `extra-codeowners-action` should run a prebuilt, signed container
 and reuse the same evaluator and policy schema. A hosted service would add new
