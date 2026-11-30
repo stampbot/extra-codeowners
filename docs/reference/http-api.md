@@ -2,7 +2,7 @@
 
 Extra CODEOWNERS exposes HTTP routes for GitHub and service operators. It is not a general-purpose public API. FastAPI publishes the current machine-readable schema at `/api/openapi.json`.
 
-The interface is version `0.1`. Paths, payloads, and error envelopes may change incompatibly before `1.0`.
+The routes aren't versioned separately from the App.
 
 ## Routes
 
@@ -600,7 +600,7 @@ Keep setup mode disabled when operators do not register Apps through this servic
 
 ## Errors, retries, and compatibility
 
-Clients must use HTTP status codes rather than matching response text. The JSON error envelope and OpenAPI compatibility policy may change before `1.0`; release notes will identify those changes.
+Clients must use HTTP status codes rather than matching response text. Check the release notes before upgrading a client that depends on a response body or the OpenAPI schema.
 
 Mapped webhook deliveries are idempotent while their delivery IDs remain in the deduplication table. The service does not offer client-controlled retries, pagination, or an HTTP version-negotiation header.
 

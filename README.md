@@ -18,17 +18,10 @@ already own.
 People and teams stay in GitHub's standard `CODEOWNERS` file. A separate
 policy says which Apps may cover which owners and paths.
 
-> [!WARNING]
-> Extra CODEOWNERS is pre-release software. Alpha images and charts are for
-> shadow mode and disposable tests. Don't use them to enforce production
-> merges. Legacy preview images — `:main` and its `sha-*` and `sha256-*`
-> companion tags — are unsupported and unsafe for deployment. They predate the
-> immutable release pipeline and lack the complete release and
-> corresponding-source evidence required for a supported artifact. Don't
-> deploy, mirror, or redistribute them. This is not a claim of a known
-> vulnerability. The
-> [project status](docs/reference/project-status.md) separates what is usable
-> today from what still blocks a supported release.
+**1.0 is stable.** Start with the [latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
+and the [deployment guide](docs/how-to/deploy.md). Try the check on a test
+repository before making it required. Use alpha builds for testing only. Don't
+deploy, mirror, or redistribute the [unsupported legacy preview images](docs/reference/legacy-preview-inventory.md).
 
 ## Why this exists
 
@@ -73,10 +66,12 @@ ordinary approval count and other rules still apply.
 ## What stays in GitHub
 
 Keep your ordinary pull-request rules: minimum approval count, stale-review
-handling, signed commits, and unrelated required checks. Keep **Require review
-from Code Owners** while trying an alpha. For a supported release, the
-[repository rules guide](docs/how-to/prepare-repository-rules.md) explains
-when to require the check directly and when to use a merge queue.
+handling, signed commits, and unrelated required checks. Leave **Require review
+from Code Owners** on until you've tested the replacement. With a stable
+release, you can [require the check directly](docs/how-to/prepare-repository-rules.md)
+if each PR has its own head commit and your team accepts the limits below. If
+you need GitHub to check a separate candidate for each PR, use a
+[one-at-a-time merge queue](docs/how-to/test-merge-queue.md).
 
 GitHub's public contract doesn't say whether a third-party App review counts
 toward the ordinary approval minimum. It counted in a disposable repository,
@@ -164,11 +159,9 @@ A successful run ends with the test suite passing. It doesn't register a
 GitHub App or prove the live GitHub contracts.
 
 To publish a check in a test repository, follow the
-[first-check tutorial](docs/tutorials/development-installation.md). Keep
-GitHub's native code-owner rule enabled anywhere that matters. If you want to
-deploy an alpha image and chart, use the
-[shadow-mode deployment guide](docs/how-to/deploy.md) and pin the image by
-digest.
+[first-check tutorial](docs/tutorials/development-installation.md). To run the
+published App on Kubernetes, use the [deployment guide](docs/how-to/deploy.md)
+and pin the image by digest.
 
 ## Documentation
 
@@ -185,7 +178,7 @@ These are the shortest routes into the manual:
 | Inspect release notice evidence | [Recipient notice bundles](docs/reference/recipient-notices.md) |
 | Understand CI and releases | [Architecture](docs/explanation/architecture.md#ci-and-release-path) and [maintainer guide](docs/maintainers/index.md) |
 | Understand why it's built this way | [Decision records](docs/explanation/adrs/index.md) |
-| See what's left before a supported release | [Remaining work](docs/reference/project-status.md#remaining-work) |
+| See ongoing work and plans | [Remaining work](docs/reference/project-status.md#remaining-work) |
 | Contribute | [Contributor guide](CONTRIBUTING.md) |
 
 The full manual is on

@@ -1,9 +1,10 @@
 # Deploy the GitHub App
 
 Use this guide to deploy the self-hosted GitHub App with PostgreSQL and the
-published Helm chart. Start with the check in shadow mode. If you're using a
-supported release and want to enforce policy, choose your
-[repository rules](prepare-repository-rules.md) after deployment.
+published Helm chart. Deploy a stable release for production. Start with a
+non-required check on a test repository, then choose your
+[repository rules](prepare-repository-rules.md) once you've verified that the
+check passes and fails where you expect it to.
 
 !!! danger
     While running an alpha, keep GitHub's native **Require review from Code
@@ -14,8 +15,9 @@ supported release and want to enforce policy, choose your
 
 ## Choose one release
 
-On a push to `main`, the release job runs after required CI succeeds and
-publishes one immutable release. Use the same version everywhere:
+Choose an exact version from the
+[latest stable release](https://github.com/stampbot/extra-codeowners/releases/latest)
+on GitHub. Use the same version everywhere:
 
 - container image: `ghcr.io/stampbot/extra-codeowners:VERSION`
 - Helm chart: `oci://ghcr.io/stampbot/charts/extra-codeowners`
@@ -32,15 +34,16 @@ If the release contains a reviewed VEX claim, the same release includes
 attestation binds that statement to the multi-platform image digest. Use that
 asset with the released digest, not a statement from a newer source checkout.
 
-Replace `VERSION` with the exact release version. Don't use a
-floating tag. Resolve and record the multi-platform image digest before you
-change the cluster; the chart also accepts that digest through `image.digest`.
+Set `VERSION` to the release you chose, without the leading `v`. The example
+uses `1.0.0`. Don't use a floating tag. Resolve and record the multi-platform
+image digest before you change the cluster, and set the chart's `image.digest`
+to that value.
 
 The released chart sets its `appVersion` to the same version and uses it as the
 default image tag. Confirm that before installation:
 
 ```bash
-export VERSION='0.1.0-alpha.118'
+export VERSION='1.0.0'
 helm show chart \
   oci://ghcr.io/stampbot/charts/extra-codeowners \
   --version "$VERSION"

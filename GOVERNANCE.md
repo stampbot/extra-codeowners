@@ -1,8 +1,7 @@
 # Project governance
 
 Extra CODEOWNERS participates in pull-request authorization. This document
-explains who may make project decisions, merge changes, and grant access before
-1.0.
+explains who may make project decisions, merge changes, and grant access.
 
 ## Roles
 
@@ -46,9 +45,8 @@ It uploads the assets, publishes the release, and succeeds only when GitHub
 reports that release as immutable. Maintainers don't edit a version file or
 create the normal release tag.
 
-Alpha releases increment their numeric alpha suffix. Once the latest release
-is stable, conventional commits select a semantic major, minor, or patch bump.
-Before 1.0, a minor release may contain a documented breaking change.
+Alpha releases increment their numeric suffix. When the latest release is
+stable, conventional commits select a semantic major, minor, or patch bump.
 
 A credential, malicious artifact, or critical authorization flaw in a release
 is a security incident. Revoke or remove the affected artifact wherever the

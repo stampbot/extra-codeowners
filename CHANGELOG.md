@@ -2,9 +2,24 @@
 
 This file records notable changes to Extra CODEOWNERS.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before `1.0.0`, release notes may describe incompatible interface changes.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-11-28
+
+This is the first stable release of the self-hosted GitHub App. The changes
+below include work from the alpha series.
+
+### Added
+
+- Use Extra CODEOWNERS as a required check for regular PRs or a one-at-a-time
+  merge queue. The app doesn't restrict the repository's merge method. Read
+  the [enforcement limits](docs/reference/project-status.md#production-enforcement-blocker)
+  before replacing native code-owner review.
+- Deploy a signed multi-platform image and a matching OCI Helm chart. The
+  [release](https://github.com/stampbot/extra-codeowners/releases/tag/v1.0.0)
+  includes attestations, source archives, and license notices.
 
 ### Security
 
@@ -268,3 +283,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 - Updated `cryptography` to 50.0.0 and refreshed the reviewed native source and wheel evidence for both supported container architectures.
 
 [Unreleased]: https://github.com/stampbot/extra-codeowners/commits/main
+[1.0.0]: https://github.com/stampbot/extra-codeowners/releases/tag/v1.0.0

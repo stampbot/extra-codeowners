@@ -7,9 +7,9 @@ Any change to the Alembic head must update this ledger in the same pull request.
 
 ## 1.0.0
 
-The release after `1.0.0-alpha.2` changes the database head from
-`0012_merge_candidate_recheck` to `0013_merge_group_lifecycle` (compatibility
-marker `12`). It keeps retired candidates out of the active queue. It also
+Version 1.0.0 requires `0013_merge_group_lifecycle` (compatibility marker
+`12`). This migration supersedes `0012_merge_candidate_recheck`, the head in
+`1.0.0-alpha.2`. It keeps retired candidates out of the active queue and
 stores the original due time of a candidate recheck so a retry doesn't hide
 how late it is. The migration copies each existing recheck's next attempt time
 to its due time. It doesn't infer which older candidates were retired.

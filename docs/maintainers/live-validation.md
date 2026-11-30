@@ -1,10 +1,9 @@
 # Live validation results
 
 These are observations from GitHub.com and the deployed App, not guarantees
-about future webhook timing. The open release gates are tracked in
-[the first supported release milestone][milestone]. Keep Extra CODEOWNERS
-non-required during evaluation; retain native code-owner enforcement for
-production-sensitive repositories.
+about future webhook timing. For production deployments, follow the
+[supported enforcement modes](../reference/project-status.md#production-enforcement-blocker).
+Keep Extra CODEOWNERS non-required while you evaluate it.
 
 New runs have their own dated [evidence receipts](evidence/index.md). The
 [November 2 reconciliation and alpha.67 receipt](evidence/2026-11-02-reconciliation-and-alpha67.md)
@@ -328,7 +327,6 @@ When you add results here, record delivery payload contracts separately from
 service behavior: an event in GitHub's delivery log doesn't prove the service
 processed it.
 
-[milestone]: https://github.com/stampbot/extra-codeowners/milestone/1
 [priority]: https://github.com/stampbot/extra-codeowners/pull/212
 [live-evidence]: https://github.com/stampbot/extra-codeowners/issues/1#issuecomment-5671232698
 [contract]: https://github.com/stampbot/extra-codeowners/issues/1

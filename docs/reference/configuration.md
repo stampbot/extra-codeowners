@@ -1,6 +1,6 @@
 # Configuration reference
 
-This page defines the typed settings and policy models for version 0.1. The checked-in models, validation tests, and current schema are authoritative. Compatibility may change before 1.0.
+This page defines the settings and policy models for Extra CODEOWNERS. The checked-in models, validation tests, and schemas are authoritative. The App version and policy `schema_version` are separate; use `schema_version = 1` in your policy files.
 
 Configuration has three scopes:
 
@@ -21,7 +21,7 @@ The default policy path is `.github/extra-codeowners.toml`. `EXTRA_CODEOWNERS_PO
 
 Organization policy is not copied into target repositories and does not opt them in. Every target repository needs an enabled repository policy. Repository policy may narrow organization authority. It cannot enroll an application or weaken an organization guardrail.
 
-Version 0.1 uses one configured policy path for both scopes. The organization-policy repository uses that path for organization policy, so it cannot also use the path as its own repository policy. The default organization-policy repository is the organization's `.github` repository.
+The app uses one configured policy path for both scopes. The organization-policy repository uses that path for organization policy, so it cannot also use the path as its own repository policy. The default organization-policy repository is the organization's `.github` repository.
 
 Extra CODEOWNERS does not reconcile or evaluate pull requests for the organization-policy repository. It does not publish checks there. Pull-request webhooks for that repository are authenticated and acknowledged without retention.
 
@@ -33,7 +33,7 @@ The following organization-policy repository events are retained and fan out ree
 - removal from the App's repository selection
 - a malformed repository-removal event.
 
-The organization-policy repository must retain GitHub's native human code-owner enforcement. Extra CODEOWNERS must not be a required check there in version 0.1. Separate organization and repository policy paths are not supported.
+The organization-policy repository must retain GitHub's native human code-owner enforcement. Extra CODEOWNERS must not be a required check there. Separate organization and repository policy paths are not supported.
 
 ## Organization policy
 
