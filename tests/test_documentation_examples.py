@@ -16,6 +16,7 @@ POLICY_EXAMPLES = ROOT / "examples" / "policy"
 BETA_PREFLIGHT_EXAMPLE = ROOT / "examples" / "evaluation-beta" / "preflight.toml"
 FIRST_CHECK_TUTORIAL = ROOT / "docs" / "tutorials" / "development-installation.md"
 CONFIGURATION_GUIDE = ROOT / "docs" / "how-to" / "configure.md"
+POLICY_RECIPES = ROOT / "docs" / "how-to" / "policy-recipes.md"
 TROUBLESHOOT_CHECK = ROOT / "docs" / "how-to" / "troubleshoot-check.md"
 UPGRADE_RUNBOOK = ROOT / "docs" / "how-to" / "upgrade.md"
 CLOUDFLARED_VERSION = "2026.7.2"
@@ -185,18 +186,35 @@ def test_selected_repository_installations_document_the_policy_repository_requir
     assert "Re-evaluate" in troubleshooting
 
 
+def test_repository_setup_example_delegates_only_the_lockfile() -> None:
+    guide = CONFIGURATION_GUIDE.read_text(encoding="utf-8")
+    organization_toml, repository_toml = re.findall(r"```toml\n(.*?)```", guide, flags=re.DOTALL)
+    organization = OrganizationPolicy.from_toml(organization_toml)
+    repository = RepositoryPolicy.from_toml(repository_toml)
+    compiled = compile_policy(organization, repository)
+    owners = frozenset({"@example-org/platform"})
+    labels: frozenset[str] = frozenset()
+
+    assert repository.enabled
+    assert compiled.delegation_decisions("uv.lock", owners, labels)[0].eligible
+    assert not any(
+        decision.eligible
+        for decision in compiled.delegation_decisions("src/example.py", owners, labels)
+    )
+
+
 def test_policy_file_delegation_example_is_a_complete_explicit_opt_in() -> None:
-    configuration = CONFIGURATION_GUIDE.read_text(encoding="utf-8")
+    recipes = POLICY_RECIPES.read_text(encoding="utf-8")
     match = re.search(
-        r"### Optional: let an enrolled App maintain the policy file\n.*?```toml\n(.*?)```",
-        configuration,
+        r"## Let an App update repository policy\n.*?```toml\n(.*?)```",
+        recipes,
         flags=re.DOTALL,
     )
 
     assert match is not None
     policy = RepositoryPolicy.from_toml(match.group(1))
     assert policy.allow_delegation_for_policy_file is True
-    assert policy.delegations[0].paths == (".github/extra-codeowners.toml",)
+    assert policy.delegations[0].paths == ("/.github/extra-codeowners.toml",)
     assert policy.delegations[0].for_owners == ("@example-org/platform",)
 
 

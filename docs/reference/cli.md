@@ -34,7 +34,7 @@ uv run python -m extra_codeowners serve [OPTIONS]
 | `--port` | integer | Current `EXTRA_CODEOWNERS_PORT` value | Bind port from `1` through `65535`. A command-line value overrides the environment. |
 | `--help` | flag | off | Print command help and exit. |
 
-All other service configuration comes from the typed [runtime settings](configuration.md#runtime-settings). Uvicorn access logs are disabled because the App Manifest callback puts a one-use code in its query string. Structured application logs provide operational context without recording request URLs.
+All other service configuration comes from the typed [runtime settings](runtime-settings.md). Uvicorn access logs are disabled because the App Manifest callback puts a one-use code in its query string. Structured application logs provide operational context without recording request URLs.
 
 The command exits nonzero if startup configuration is invalid or the server cannot bind.
 
@@ -52,7 +52,7 @@ In production mode, startup rejects:
 Remote PostgreSQL uses `verify-full` unless the operator explicitly sets
 `EXTRA_CODEOWNERS_POSTGRES_TLS_MODE=require`. TLS may be omitted only for
 operator-controlled loopback and Unix-socket connections without `hostaddr`.
-See the [PostgreSQL settings](configuration.md#service-settings)
+See the [PostgreSQL settings](runtime-settings.md#service-settings)
 for accepted routes and CA sources.
 
 Connection-service URLs, `PGSERVICE`, `PGSERVICEFILE`, `.pgpass`, and
@@ -60,7 +60,7 @@ Connection-service URLs, `PGSERVICE`, `PGSERVICEFILE`, `.pgpass`, and
 characters in the required username and password. The process pins
 `search_path=public`; caller-supplied `options` are rejected.
 
-See the [runtime settings reference](configuration.md#service-settings) for
+See the [runtime settings reference](runtime-settings.md#service-settings) for
 the complete ambient-variable denylist. The same production database rules
 apply to `database migrate`, `database check`, `queue-status`, and
 `requeue-dead`.
