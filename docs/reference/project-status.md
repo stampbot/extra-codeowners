@@ -129,8 +129,9 @@ This is raw review evidence. The release workflow uses it to construct and
 verify the accompanying [recipient notice bundle](recipient-notices.md), while
 keeping missing declared license files visible. Neither artifact decides
 whether package metadata, bundled material, or source availability satisfies a
-redistribution obligation. See the [source and notice receipt][source-receipt]
-for the release that established those bindings on both platforms.
+redistribution obligation. The
+[source and notice receipt](../maintainers/evidence/2026-11-23-alpha107-source-and-notices.md)
+records the checks on both platforms.
 
 ## Release-evidence limits
 
