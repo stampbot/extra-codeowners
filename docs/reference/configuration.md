@@ -332,14 +332,13 @@ does not depend on this probe.
 | `EXTRA_CODEOWNERS_EXPERIMENTAL_MERGE_QUEUE_RECHECK_SECONDS` | integer | `30` | Inclusive range `5` through `300`. Delay before rechecking a confirmed candidate pass in the opted-in repository. This is not a revocation deadline. |
 | `EXTRA_CODEOWNERS_ALLOW_INSECURE_CHANGES` | boolean | `false` | When `true`, suppresses only the built-in non-delegable path list for every installation served by that process. It emits a startup warning and sets the insecure-mode metric to `1`. Organization-added guardrails and normal delegation matching still apply. |
 
-Leave these settings unset unless you use the
-[one-at-a-time merge queue](../how-to/test-merge-queue.md). The
-`EXPERIMENTAL` variable names are unchanged for compatibility. Only use
-an alpha to test a disposable queue. The target branch must have one active
-merge queue rule: `ALLGREEN`, one build slot, and exactly one PR per
-merge. The worker requires fewer than 100 effective branch rules and a
-complete snapshot of at most 100 queue entries. Both responses must fit
-within 64 KiB each.
+Set the repository name and ID to enable the
+[one-at-a-time merge queue](../how-to/test-merge-queue.md). The variable names
+retain `EXPERIMENTAL` for compatibility with existing deployments. The target
+branch must have one active merge queue rule: `ALLGREEN`, one build slot, and
+exactly one PR per merge. The worker requires fewer than 100 effective branch
+rules and a complete snapshot of at most 100 queue entries. Both responses
+must fit within 64 KiB each.
 
 ### App setup settings
 

@@ -1,9 +1,15 @@
 # Live validation results
 
-These are observations from GitHub.com and the deployed App, not guarantees
-about future webhook timing. For production deployments, follow the
-[supported enforcement modes](../reference/project-status.md#production-enforcement-blocker).
-Keep Extra CODEOWNERS non-required while you evaluate it.
+These results record what GitHub.com and the deployed App did under the
+conditions of each test. The
+[project status](../reference/project-status.md#production-enforcement-blocker)
+describes the production enforcement modes.
+
+The [1.0.0 clean-client verification](https://github.com/stampbot/extra-codeowners/issues/74#issuecomment-7246847978)
+records checks on the published release artifacts. The
+[source and notice receipt](evidence/2026-11-23-alpha107-source-and-notices.md)
+documents the validation that closed
+[issue #18](https://github.com/stampbot/extra-codeowners/issues/18).
 
 New runs have their own dated [evidence receipts](evidence/index.md). The
 [November 2 reconciliation and alpha.67 receipt](evidence/2026-11-02-reconciliation-and-alpha67.md)
