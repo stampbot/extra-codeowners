@@ -4,6 +4,92 @@ Use these recipes after you've [configured your first repository](configure.md).
 The [policy reference](../reference/configuration.md) lists the available fields
 and which file accepts each one.
 
+## Approve routine dependency updates with Stampbot
+
+Let Renovate open a lockfile PR, Stampbot approve it, and Extra CODEOWNERS
+count that approval for the lockfile's owners. Each App has a different job.
+
+Start with Renovate enabled for a Python project with a root `uv.lock`.
+This recipe assumes [Stampbot is set up for your organization](https://github.com/dannysauer/stampbot/blob/main/INSTALLATION.md)
+and can review PRs in the target repository. In Extra CODEOWNERS,
+[enroll Stampbot](configure.md#1-enroll-the-approving-app) under the alias
+`stampbot`. Leave the human team in `CODEOWNERS`; don't add either bot there.
+The example uses `@example-org/platform` as the owner of `uv.lock`. Substitute
+your own team and enrollment alias.
+
+### Label the lockfile PRs
+
+Create a `stampbot-deps` label in the repository. Merge these settings into
+`renovate.json` on the default branch to label lockfile maintenance PRs from
+Renovate's `pep621` manager:
+
+```json
+{
+  "pep621": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "addLabels": ["stampbot-deps"]
+    }
+  }
+}
+```
+
+### Have Stampbot review the labeled PRs
+
+In the effective `stampbot.toml`, configure label approval for the updater:
+
+```toml
+auto_approve_on_label = true
+approval_labels = ["stampbot-deps"]
+allowed_authors = ["renovate[bot]"]
+reapprove = false
+```
+
+If your organization policy already has this rule, use it as-is. To apply the
+rule in just this repository, put it in the root `stampbot.toml` on the default
+branch. A repository policy replaces the organization file rather than merging
+with it, so carry over any other settings you still need. Use the login that
+actually opened the PR if you self-host Renovate under a different identity.
+With `reapprove = false`, a push doesn't trigger a new approval on its own.
+See the [Stampbot policy reference](https://github.com/dannysauer/stampbot/blob/main/docs/repository-policy.md)
+for reapproval and the separate rules for comment commands.
+
+### Count the review for the lockfile
+
+In the repository's `.github/extra-codeowners.toml`, add this delegation to
+the enabled policy. If an existing Stampbot delegation already covers
+`uv.lock` for that team, narrow that entry instead of adding a second one:
+
+```toml
+[[delegations]]
+app = "stampbot"
+paths = ["/uv.lock"]
+for_owners = ["@example-org/platform"]
+required_labels = ["stampbot-deps"]
+```
+
+After the policy changes land, check a Renovate PR that only changes `uv.lock`.
+It should have the label, a Stampbot approval on the current commit, and a
+passing **Extra CODEOWNERS / approval** check. A PR that also changes an
+owned file outside the delegation still needs a code owner for that file,
+even if Stampbot submitted a review.
+
+### Leave auto-merge off until the checks work
+
+Approval and merging are separate. Once the checks behave as expected, some
+teams also [configure Renovate to auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
+selected minor and patch updates. That's a separate step; keep your required
+checks in place.
+
+### Use Dependabot instead
+
+Set [`labels`](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#labels)
+on the relevant update entry in `.github/dependabot.yml` to include
+`stampbot-deps`, and use `dependabot[bot]` in Stampbot's `allowed_authors`.
+The Extra CODEOWNERS delegation stays the same: Stampbot still submits the
+review. If Dependabot also changes an owned manifest, that file still needs a
+code owner unless you explicitly delegate it too.
+
 ## Gate an App approval on labels
 
 Add these fields to the `[[delegations]]` entry they should restrict:
