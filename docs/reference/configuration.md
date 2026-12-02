@@ -47,8 +47,8 @@ update repository delegations that reference it.
 ## Repository policy
 
 Only repository policy opts in a repository. Add `schema_version = 1` and
-`enabled = true` to count human code-owner reviews. Add a delegation to count
-an enrolled App's review for selected paths.
+`enabled = true` to count human code-owner reviews. Add a delegation to also
+count an enrolled App's review for selected paths.
 
 ### Repository fields
 
