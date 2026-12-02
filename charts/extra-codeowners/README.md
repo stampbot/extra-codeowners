@@ -15,7 +15,7 @@ to check a separate candidate for each PR. For a queue, use the documented
 
 Read the
 [deployment guide](https://extra-codeowners.readthedocs.io/en/latest/how-to/deploy/),
-[configuration reference](https://extra-codeowners.readthedocs.io/en/latest/reference/configuration/),
+[runtime settings reference](https://extra-codeowners.readthedocs.io/en/latest/reference/runtime-settings/),
 and [upgrade procedure][upgrade] before evaluating the chart.
 
 ## Compatibility and prerequisites

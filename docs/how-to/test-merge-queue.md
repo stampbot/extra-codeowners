@@ -167,4 +167,4 @@ Clearing the settings or taking away access doesn't erase checks GitHub already 
 [github-queue]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue
 [github-rules]: https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch
 [merge-group-event]: https://docs.github.com/en/webhooks/webhook-events-and-payloads#merge_group
-[settings]: ../reference/configuration.md#policy-and-security-settings
+[settings]: ../reference/runtime-settings.md#policy-and-security-settings

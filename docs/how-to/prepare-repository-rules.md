@@ -5,8 +5,7 @@ review without a merge queue.
 
 ## Before you begin
 
-- Install Extra CODEOWNERS on the repository and
-  [configure both policy files](configure.md).
+- [Configure the repository](configure.md) and get a passing check.
 - Obtain permission to administer the applicable ruleset or branch protection.
 - Let the App publish `Extra CODEOWNERS / approval` at least once so GitHub can
   offer the App as the check's expected source.
@@ -65,7 +64,9 @@ AND every other required rule succeeds
 
 ## 3. Exercise the complete rule
 
-Use a test repository to confirm how the branch rules apply to your policy:
+Use a test repository to confirm how the branch rules apply to your policy.
+For cases that should fail without a review, use an author who cannot already
+satisfy the check:
 
 | Pull request | Expected Extra CODEOWNERS result |
 | --- | --- |

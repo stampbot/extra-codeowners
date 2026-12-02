@@ -172,7 +172,7 @@ EXTRA_CODEOWNERS_SETUP_ENABLED=false
 
 Add the new App ID, private key, webhook secret, and production database
 configuration. Prefer the file-based secret settings in the
-[GitHub configuration reference](../reference/configuration.md#github-settings).
+[GitHub configuration reference](../reference/runtime-settings.md#github-settings).
 
 GitHub keeps the webhook URL from the manifest. Once setup is disabled,
 `EXTRA_CODEOWNERS_PUBLIC_URL` is optional because webhook processing does

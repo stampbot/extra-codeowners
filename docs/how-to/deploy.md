@@ -233,7 +233,7 @@ separate provider-supplied delay bounded to one day. Alert on a queue that
 stays above its normal baseline and on repeated failure logs. Don't use manual
 requeue as routine recovery.
 
-See the [runtime settings reference](../reference/configuration.md#runtime-settings)
+See the [runtime settings reference](../reference/runtime-settings.md)
 for every setting, default, and bound.
 
 ## Size the Kubernetes startup probe
