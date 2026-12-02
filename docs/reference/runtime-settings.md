@@ -191,7 +191,6 @@ does not authenticate GitHub, accept webhooks, or evaluate pull requests.
 After GitHub returns the credentials, disable setup, inject the complete
 credential set, and restart the workload.
 
-
 ## Startup requirements
 
 Production startup requires an HTTPS GitHub API URL. Outside the credential-free
