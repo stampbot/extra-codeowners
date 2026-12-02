@@ -1,18 +1,31 @@
 # Project status
 
-The self-hosted App supports direct merges and one-at-a-time merge queues on
-GitHub.com. Use the [latest stable release][latest-stable] and choose the
-[enforcement mode](#production-enforcement-blocker) that fits your repository.
-The [validation evidence](../maintainers/evidence/index.md) records which
-releases and environments were tested.
+Extra CODEOWNERS is a self-hosted App for GitHub.com. Deploy the
+[latest stable release][latest-stable] and choose how to require the check.
 
-The [base-refresh receipt](../maintainers/evidence/2026-11-12-base-refresh-stability.md)
-confirms stable publication after an unchanged base update and denial after
-policy withdrawal on alpha.89. The
-[alpha.92 receipt][alpha92-performance] records two complete quiet cohorts,
-checkpoint continuation across an accounting deadline, and a passing direct
-label probe under recovery work. These complete the validation tracked in
-[issue #203][issue-203]. They don't establish a recovery-latency guarantee.
+## Enforcement modes {#production-enforcement-blocker}
+
+[Direct merges][direct-runbook] use the required check on the pull request's
+head commit. Use a fresh head for each pull request and don't carry a passing
+head over to another target. GitHub attaches checks to commits, so two pull
+requests that share a head can share the same result.
+
+A [one-at-a-time merge queue][queue-runbook] checks GitHub's test merge for
+admission and a separate candidate for the actual merge. It works with
+organization-owned public repositories and private organization repositories
+on GitHub Enterprise Cloud. Each deployment can enable candidate checks for
+one repository. Configure one build slot, one pull request per merge, and
+passing checks on every candidate. The repository
+[chooses the merge method][method-adr].
+
+In either mode, a check can stay green after someone dismisses an approval.
+The App updates the result once it learns about the change. See the
+[threat model][direct-limits] for the timing constraints and when to use
+native review instead. Before suspending the App or removing its access,
+[restore native review](../how-to/operate.md#suspend-or-uninstall-an-installation).
+
+The [live validation results](../maintainers/live-validation.md) record
+the releases and environments used to test these modes.
 
 ## Available surfaces
 
@@ -25,7 +38,6 @@ label probe under recovery work. These complete the validation tracked in
 | Container image | Signed and attested multi-platform image in GitHub Container Registry (GHCR) |
 | Helm chart | Signed OCI chart in GHCR |
 | Python wheel and source distribution | Signed and attested GitHub release assets; not published to the Python Package Index (PyPI) |
-| Production code-owner enforcement | Supported with a stable release and a [configured enforcement mode](#production-enforcement-blocker) |
 | Hosted service | Not available |
 | `extra-codeowners-action` Marketplace Action | Not available |
 
@@ -78,11 +90,7 @@ Releases include signed, attested per-platform
 locked Python distributions, and reviewed wheel-native components. The
 wheel-native archives include Cryptography's OpenSSL and Psycopg's libpq,
 OpenSSL and OpenLDAP sources, with their existing build recipes. These are
-version-matched archives, not proof of exact upstream
-binary build inputs. The [alpha.107 receipt][source-receipt] records the
-published source and notice checks that closed [issue #18][issue-18].
-The [clean-client verification record][stable-verification] shows the checks
-run against the 1.0.0 artifacts.
+version-matched archives, not proof of exact upstream binary build inputs.
 
 ### Raw container inventory
 
@@ -121,67 +129,9 @@ This is raw review evidence. The release workflow uses it to construct and
 verify the accompanying [recipient notice bundle](recipient-notices.md), while
 keeping missing declared license files visible. Neither artifact decides
 whether package metadata, bundled material, or source availability satisfies a
-redistribution obligation. See the [source and notice receipt][source-receipt]
-for the release that established those bindings on both platforms.
-
-## Production enforcement limits {#production-enforcement-blocker}
-
-GitHub attaches a Check Run to a commit, but Extra CODEOWNERS evaluates one
-pull request: its base, changed paths, labels, and reviews. Two open pull
-requests can share a head commit. A success from the first pull request can
-therefore appear on the second before Extra CODEOWNERS receives the event that
-should revoke it.
-
-The service resets its managed check to a blocking failure, asks GitHub for every
-current pull request using that commit, and reevaluates each one. Generation
-guards stop an older worker from overwriting newer evidence. Those controls
-start only after GitHub delivers an event.
-
-GitHub's commit-to-pull-requests endpoint has another limit: its response does
-not say whether the list is complete. The service cannot revoke a check for a
-pull request GitHub omitted.
-
-Live tests have confirmed that an expected App source works in both
-repository and organization rulesets, that an App review can satisfy the
-ordinary approval count, and that the explicit failure reset blocks a merge.
-The service resets to an explicit failure because a status-only `in_progress`
-reset didn't reliably block one. The reusable fixture writes a versioned report
-so an older observation isn't mistaken for a test of current behavior. The
-[live validation results](../maintainers/live-validation.md) record each run's
-date and release.
-
-The [access-loss tests](../maintainers/live-validation.md) covered suspension,
-uninstall and reinstall, transfer, deletion, and removal of one selected
-repository. A prior green check can stay visible after access is gone. A
-[native review handback](../maintainers/evidence/2026-11-23-candidate-checks-during-delivery-loss.md#hand-back-enforcement-before-removing-access)
-blocked an actual merge attempt while the App was suspended, even though
-the old success was still visible.
-
-In the [deployed queue test](../maintainers/evidence/2026-11-23-candidate-checks-during-delivery-loss.md),
-two PRs showed an old success while their webhooks were unavailable. GitHub
-waited for separate candidate checks. A redelivered candidate failed, an
-undelivered candidate timed out, and an eligible control merged. This
-addresses the shared-head window for the tested rules in [issue #1][issue-1],
-not for a required check on the PR head alone.
-
-For direct merges, the [required-check procedure][direct-runbook] applies
-when the repository doesn't reuse PR heads and accepts the
-[remaining timing windows][direct-limits].
-
-The [one-at-a-time queue][serial-adr] provides a separate candidate check on
-GitHub.com for organization-owned public repositories and private organization
-repositories on GitHub Enterprise Cloud. Candidate checks are opt-in for one
-repository per deployment. Require one build slot, one PR per merge,
-and passing checks on every candidate.
-Other PRs can wait without a built candidate. GitHub needs the required App
-check on the PR test merge for admission and on a separate candidate for
-merging. The repository [chooses the merge method][method-adr]. Use the
-[queue runbook][queue-runbook] to verify both stages with the method and
-release you intend to deploy.
-
-Keep **Require review from Code Owners** where neither mode fits.
-[Issue #4][issue-4] tracks parallel builds and grouped merges. Neither mode
-makes review dismissal atomic with a merge already in progress.
+redistribution obligation. The
+[source and notice receipt](../maintainers/evidence/2026-11-23-alpha107-source-and-notices.md)
+records the checks on both platforms.
 
 ## Release-evidence limits
 
@@ -206,7 +156,7 @@ hosted service are separate roadmap items, with no availability date.
 
 Other pages describe current limits and link here for open work. The closed
 [provider verification issue][issue-1] records the tested GitHub behavior;
-the [production enforcement limits](#production-enforcement-blocker) describe
+the [enforcement modes](#production-enforcement-blocker) describe
 where those tests apply.
 
 ### Hardening and verification
@@ -252,7 +202,6 @@ Update this page whenever an availability or safety claim changes, or an issue
 on this list opens or closes.
 
 [latest-stable]: https://github.com/stampbot/extra-codeowners/releases/latest
-[stable-verification]: https://github.com/stampbot/extra-codeowners/issues/74#issuecomment-7246847978
 [issue-1]: https://github.com/stampbot/extra-codeowners/issues/1
 [issue-2]: https://github.com/stampbot/extra-codeowners/issues/2
 [issue-3]: https://github.com/stampbot/extra-codeowners/issues/3
@@ -260,19 +209,14 @@ on this list opens or closes.
 [issue-5]: https://github.com/stampbot/extra-codeowners/issues/5
 [issue-7]: https://github.com/stampbot/extra-codeowners/issues/7
 [issue-10]: https://github.com/stampbot/extra-codeowners/issues/10
-[issue-18]: https://github.com/stampbot/extra-codeowners/issues/18
 [issue-341]: https://github.com/stampbot/extra-codeowners/issues/341
-[source-receipt]: ../maintainers/evidence/2026-11-23-alpha107-source-and-notices.md
 [issue-22]: https://github.com/stampbot/extra-codeowners/issues/22
 [issue-24]: https://github.com/stampbot/extra-codeowners/issues/24
 [issue-30]: https://github.com/stampbot/extra-codeowners/issues/30
 [issue-34]: https://github.com/stampbot/extra-codeowners/issues/34
 [issue-76]: https://github.com/stampbot/extra-codeowners/issues/76
 [issue-124]: https://github.com/stampbot/extra-codeowners/issues/124
-[issue-203]: https://github.com/stampbot/extra-codeowners/issues/203
 [issue-302]: https://github.com/stampbot/extra-codeowners/issues/302
-[alpha92-performance]: ../maintainers/evidence/2026-11-12-checkpoint-continuation-and-alpha92.md
-[serial-adr]: ../explanation/adrs/2026-11-25-require-a-serial-merge-queue.md
 [method-adr]: ../explanation/adrs/2026-11-28-verify-candidates-without-choosing-merge-method.md
 [queue-runbook]: ../how-to/test-merge-queue.md
 [direct-runbook]: ../how-to/prepare-repository-rules.md

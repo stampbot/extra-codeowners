@@ -6,22 +6,15 @@ commit before merging it. Several PRs can wait, but GitHub builds only one
 candidate at a time. The next PR needs its own candidate result. For direct
 merges, see [Prepare repository rules](prepare-repository-rules.md).
 
-!!! warning
-    Use an alpha only for a disposable queue test. The production procedure
-    requires a supported 1.0 or later release. See the [support limits][support]
-    before choosing how to enforce reviews.
-
 ## Before you begin
 
 - Start in a disposable GitHub.com repository eligible for
   [GitHub Merge Queue][github-queue]. Use an App registration you can change.
   Limit that installation to the test repository and its organization-policy
   repository. Each deployment can opt in one repository for candidate checks.
-- Use a build that supports both queue admission and candidate checks.
-  Builds that publish the required check only on the candidate can't admit
-  PRs under these rules. Follow the [upgrade guide](upgrade.md) if you have
-  an existing database. Keep a valid `CODEOWNERS` file and an eligible owner
-  for the path you'll test.
+- Deploy a [stable release](https://github.com/stampbot/extra-codeowners/releases/latest).
+  If you're upgrading an existing database, use the [upgrade guide](upgrade.md).
+  Keep a valid `CODEOWNERS` file and an eligible owner for the path you'll test.
 - Arrange access to the App's settings and delivery log and to the rulesets
   that apply to the test branch. Record those rules before editing them,
   including organization rules, bypass actors, and other required checks.
@@ -175,4 +168,3 @@ Clearing the settings or taking away access doesn't erase checks GitHub already 
 [github-rules]: https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch
 [merge-group-event]: https://docs.github.com/en/webhooks/webhook-events-and-payloads#merge_group
 [settings]: ../reference/configuration.md#policy-and-security-settings
-[support]: ../reference/project-status.md#production-enforcement-blocker

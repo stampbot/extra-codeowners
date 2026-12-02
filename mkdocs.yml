@@ -35,7 +35,6 @@ nav:
       - Configure policy: how-to/configure.md
       - Prepare repository rules: how-to/prepare-repository-rules.md
       - Configure a one-at-a-time merge queue: how-to/test-merge-queue.md
-      - Preflight a disposable evaluation beta: how-to/preflight-evaluation-beta.md
       - Troubleshoot a check: how-to/troubleshoot-check.md
       - Deploy the GitHub App: how-to/deploy.md
       - Upgrade, back up, and restore: how-to/upgrade.md
@@ -52,7 +51,6 @@ nav:
       - Command line: reference/cli.md
       - GitHub permissions and events: reference/github-permissions.md
       - HTTP API: reference/http-api.md
-      - Evaluation beta preflight: reference/evaluation-beta-preflight.md
       - Database upgrade notes: reference/upgrade-notes.md
   - Explanation:
       - Native CODEOWNERS comparison: explanation/native-codeowners.md
@@ -86,6 +84,8 @@ nav:
       - Overview: maintainers/index.md
       - Run the live GitHub contract: how-to/run-live-github-contract.md
       - Live GitHub evidence reports: reference/live-github-evidence-reports.md
+      - Preflight a disposable evaluation beta: how-to/preflight-evaluation-beta.md
+      - Evaluation beta preflight reference: reference/evaluation-beta-preflight.md
       - Live validation results: maintainers/live-validation.md
       - Validation evidence:
           - maintainers/evidence/index.md

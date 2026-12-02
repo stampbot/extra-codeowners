@@ -232,10 +232,10 @@ Actions are pinned to full commit SHAs. The publishing job receives
 keeps repository contents read-only. Tag rules must permit GitHub Actions to
 create a release tag while preventing later update or deletion.
 
-These controls provide traceable release artifacts, not exhaustive legal or
-supply-chain proof. BuildKit metadata and package licenses do not prove that
-every notice or corresponding-source obligation has been met. Alpha releases
-remain unsupported while that work and the live GitHub authorization contract
-are open.
+These controls let you trace the artifacts back to their release workflow
+and source commit. Use the [notice bundle reference](docs/reference/recipient-notices.md)
+and [source archive reference](docs/reference/source-archives.md) to see what
+the release includes. BuildKit metadata and package licenses alone don't
+establish that every notice or corresponding-source obligation is met.
 
 [report]: https://github.com/stampbot/extra-codeowners/security/advisories/new

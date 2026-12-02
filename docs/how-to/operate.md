@@ -4,10 +4,8 @@ Use this runbook to monitor the service, investigate a stale check, rotate
 credentials, and retire an installation without dropping code-owner
 enforcement.
 
-Operate from documentation that matches the deployed release. During the alpha
-series, operational interfaces may change without a compatibility period. The
-[deployment guide](deploy.md) describes the runtime and its current production
-blockers.
+Use this runbook with the documentation for your deployed release. The
+[deployment guide](deploy.md) covers configuration and rollout.
 
 ## Know the healthy baseline
 

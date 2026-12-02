@@ -38,8 +38,11 @@ Collect:
 - access to pause webhook ingress and application processes
 - repository administration access to restore GitHub's native code-owner rule.
 
-The upgrade notes must name the target revision and say whether the migration
-head changes. Stop if they do not.
+Record the expected Alembic revision for the target release. Use the
+[database upgrade notes](../reference/upgrade-notes.md) or check
+`DATABASE_MIGRATION_HEAD` in `extra_codeowners/database.py` at the target
+release's source tag. Compare it with the running revision in step 1 to
+determine whether the head changes.
 
 Run application commands from the current or target artifact named by each
 step. Supply one `EXTRA_CODEOWNERS_DATABASE_URL` through a secret manager or
@@ -60,9 +63,18 @@ Extra CODEOWNERS does not use connection services, `.pgpass`, or ambient libpq
 connection variables. Never paste the database URL into shell history or a
 change record.
 
-Run this procedure in Bash. Define a helper that removes every `PG*` variable
-from application commands, including variables that external PostgreSQL tools
-use later in this procedure:
+Run this procedure in Bash. Enter the target migration revision you recorded
+above. Both Helm hook checks use the same expected message. Stop if the prompt
+or the nonempty check fails:
+
+```bash
+read -r -p 'Expected migration revision for the target release: ' TARGET_SCHEMA_REVISION &&
+  test -n "$TARGET_SCHEMA_REVISION" &&
+  EXPECTED_MIGRATION_LINE="Database is at migration $TARGET_SCHEMA_REVISION."
+```
+
+Define a helper that removes every `PG*` variable from application commands,
+including variables that external PostgreSQL tools use later in this procedure:
 
 ```bash
 run_without_libpq_environment() {
@@ -93,17 +105,9 @@ secret:
 run_without_libpq_environment extra-codeowners database check
 ```
 
-An `0.1.0-alpha.14` artifact prints:
-
-```text
-Database migration 0005_reconciliation_state_index is compatible.
-```
-
-The target artifact prints `0012_merge_candidate_recheck` after the
-migration in step 5.
-
-Record the reported revision, current image digest, chart revision, PostgreSQL
-major version, and UTC time in the change record. The check reads migration
+The command prints the compatible migration revision. Record that revision,
+the current image digest, chart revision, PostgreSQL major version, and UTC
+time in the change record. The check reads migration
 metadata and validates the artifact's `required-release-contract`. It does not
 migrate or print the database URL.
 
@@ -429,11 +433,8 @@ run_without_libpq_environment \
   extra-codeowners database migrate --lock-timeout-seconds 60
 ```
 
-For the target artifact, success prints:
-
-```text
-Database is at migration 0012_merge_candidate_recheck.
-```
+On success, the migrator prints the message you set in
+`EXPECTED_MIGRATION_LINE`.
 
 The migrator:
 
@@ -526,7 +527,7 @@ now:
 
 ```bash
 CHANGE_RECORD_DIR=/path/to/access-controlled/change-record
-FIRST_MIGRATION_LOG="$CHANGE_RECORD_DIR/extra-codeowners-0010-first-migration.log"
+FIRST_MIGRATION_LOG="$CHANGE_RECORD_DIR/extra-codeowners-first-migration.log"
 test -d "$CHANGE_RECORD_DIR"
 test ! -e "$FIRST_MIGRATION_LOG"
 kubectl --namespace "$NAMESPACE" wait \
@@ -537,15 +538,14 @@ kubectl --namespace "$NAMESPACE" wait \
   kubectl --namespace "$NAMESPACE" logs \
     "job/$DEPLOYMENT-migrate" --container=migrate >"$FIRST_MIGRATION_LOG"
 )
-grep --fixed-strings --line-regexp \
-  'Database is at migration 0012_merge_candidate_recheck.' \
-  "$FIRST_MIGRATION_LOG"
-kubectl --namespace "$NAMESPACE" rollout status \
-  "deployment/$DEPLOYMENT" --timeout=10m
-test "$(
-  kubectl --namespace "$NAMESPACE" get deployment "$DEPLOYMENT" \
-    --output=jsonpath='{.status.readyReplicas}'
-)" = "1"
+grep --fixed-strings --line-regexp -- \
+  "${EXPECTED_MIGRATION_LINE:?}" "$FIRST_MIGRATION_LOG" &&
+  kubectl --namespace "$NAMESPACE" rollout status \
+    "deployment/$DEPLOYMENT" --timeout=10m &&
+  test "$(
+    kubectl --namespace "$NAMESPACE" get deployment "$DEPLOYMENT" \
+      --output=jsonpath='{.status.readyReplicas}'
+  )" = "1"
 ```
 
 Every command must succeed. The exact migration line proves that the hook
@@ -593,22 +593,20 @@ cluster logs before this second hook starts. Preserve and verify the second
 hook's evidence too:
 
 ```bash
-SECOND_MIGRATION_LOG="$CHANGE_RECORD_DIR/extra-codeowners-0010-final-migration.log"
+SECOND_MIGRATION_LOG="$CHANGE_RECORD_DIR/extra-codeowners-final-migration.log"
 test ! -e "$SECOND_MIGRATION_LOG"
 (
   umask 077
   kubectl --namespace "$NAMESPACE" logs \
     "job/$DEPLOYMENT-migrate" --container=migrate >"$SECOND_MIGRATION_LOG"
 )
-grep --fixed-strings --line-regexp \
-  'Database is at migration 0012_merge_candidate_recheck.' \
-  "$SECOND_MIGRATION_LOG"
+grep --fixed-strings --line-regexp -- \
+  "${EXPECTED_MIGRATION_LINE:?}" "$SECOND_MIGRATION_LOG"
 ```
 
 The second migrator takes the same advisory lock and confirms that the database
-is already at `0012_merge_candidate_recheck`. Alembic makes no schema change, but
-the migrator still validates the `required-release-contract` before it prints
-success.
+is already at the target revision. Alembic makes no schema change, but the
+migrator still validates the `required-release-contract` before it prints success.
 
 Verify the target Deployment and final autoscaling state. The HPA must exist
 when the reviewed values enable autoscaling and must be absent when they
