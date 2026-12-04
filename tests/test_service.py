@@ -5,6 +5,7 @@ import json
 import threading
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import ANY, AsyncMock, MagicMock
@@ -48,6 +49,7 @@ from extra_codeowners.github import (
     GitHubRateLimitError,
     InstallationRepositoriesChangedError,
     InstallationRepositoryPage,
+    RegularFileRead,
 )
 from extra_codeowners.migrations import upgrade_database
 from extra_codeowners.models import OrganizationPolicy
@@ -173,6 +175,11 @@ class EnrolledAuthorityEvaluator:
 
 
 class FakeGitHub(InstalledAuthorityGitHub):
+    def regular_files_at(
+        self, installation_id: int, repository: str, ref: str, *, retain: tuple[str, ...] = ()
+    ) -> RegularFileRead:
+        return partial(self.get_regular_file_text, installation_id, repository, ref=ref)
+
     def __init__(
         self,
         *,

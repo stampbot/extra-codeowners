@@ -268,6 +268,11 @@ step and leaves the published result in place, as the
 newest database generation before collecting mutable reviews, labels,
 membership, and policy.
 
+The worker reads the repository policy and CODEOWNERS at the same target
+commit. When the two paths share a directory, it checks that Git tree once.
+It reads each file's contents separately and starts a fresh tree walk for
+the organization policy. No tree evidence carries over to the next job.
+
 The worker obtains a short-lived installation token and asks the GitHub adapter
 for authoritative evidence. It passes an immutable snapshot to the evaluator,
 then applies several publication fences:

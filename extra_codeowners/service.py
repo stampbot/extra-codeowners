@@ -57,6 +57,7 @@ from extra_codeowners.github import (
     GitHubRateLimitError,
     InstallationRepositoriesChangedError,
     PullRequestTooLargeError,
+    RegularFileRead,
 )
 from extra_codeowners.merge_group_worker import MergeGroupWorker
 from extra_codeowners.merge_queue import (
@@ -741,16 +742,18 @@ class EvaluationService:
             )
 
     async def _find_codeowners(
-        self, installation_id: int, repository: str, base_sha: str
+        self,
+        installation_id: int,
+        repository: str,
+        base_sha: str,
+        read: RegularFileRead | None = None,
     ) -> tuple[str, str] | None:
-        for path in CODEOWNERS_LOCATIONS:
-            content = await self.github.get_regular_file_text(
-                installation_id,
-                repository,
-                path,
-                ref=base_sha,
-                max_bytes=MAX_CODEOWNERS_BYTES,
+        if read is None:
+            read = partial(
+                self.github.get_regular_file_text, installation_id, repository, ref=base_sha
             )
+        for path in CODEOWNERS_LOCATIONS:
+            content = await read(path, max_bytes=MAX_CODEOWNERS_BYTES)
             if content is not None:
                 return path, content
         return None
@@ -1078,6 +1081,7 @@ class EvaluationService:
         repository_policy: RepositoryPolicy,
         *,
         candidate_paths: frozenset[str] | None = None,
+        read_target: RegularFileRead | None = None,
     ) -> _Assessment:
         if not repository_policy.enabled:
             return _Assessment(
@@ -1112,7 +1116,7 @@ class EvaluationService:
             return _Assessment(_failure("invalid_policy", str(error)))
 
         codeowners = await self._find_codeowners(
-            job.installation_id, job.repository_full_name, policy_sha
+            job.installation_id, job.repository_full_name, policy_sha, read_target
         )
         if codeowners is None:
             return _Assessment(
@@ -1912,11 +1916,10 @@ class EvaluationService:
                 policy_sha = await self.github.get_branch_head(
                     job.installation_id, job.repository_full_name, base_ref
                 )
-            repository_text = await self._repository_policy_text(
-                job.installation_id,
-                job.repository_full_name,
-                policy_sha,
+            read_target = self.github.regular_files_at(
+                job.installation_id, canonical_repository, policy_sha, retain=CODEOWNERS_LOCATIONS
             )
+            repository_text = await read_target(self.settings.policy_path)
             expected_changed_files = _required_nonnegative_int(
                 pull.get("changed_files"), "pull_request.changed_files"
             )
@@ -1939,6 +1942,7 @@ class EvaluationService:
                     policy_sha,
                     expected_changed_files,
                     repository_policy,
+                    read_target=read_target,
                 )
                 result = assessment.result
                 base_fingerprint = assessment.base_fingerprint

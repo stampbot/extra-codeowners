@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn
+from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn, Protocol
 from urllib.parse import parse_qsl, quote, urlsplit
 
 import httpx
@@ -58,7 +58,7 @@ from extra_codeowners.merge_queue_paths import (
     changed_paths,
     commit_tree_id,
     first_candidate_parent,
-    immediate_tree_entry,
+    immediate_tree_entries,
     require_candidate_ancestry,
     require_commit_parents,
     require_object_id,
@@ -481,6 +481,74 @@ class InstallationRepositoryPage:
 class _RequestState:
     timing: RequestTiming
     outcome: str = "exception"
+
+
+class RegularFileRead(Protocol):
+    async def __call__(self, path: str, *, max_bytes: int = MAX_CONFIG_BYTES) -> str | None: ...
+
+
+class _PinnedFiles:
+    """Prove file types for one installation, repository and immutable commit."""
+
+    def __init__(
+        self, client: GitHubClient, installation: int, repo: str, ref: str, paths: tuple[str, ...]
+    ) -> None:
+        self.client = client
+        self.installation = installation
+        self.repo = repo
+        self.ref = ref
+        self.root: str | None = None
+        self.wanted: dict[str, set[str]] = {}
+        self.children: dict[tuple[str, str], dict[str, tuple[str, str] | None]] = {}
+        for path in paths:
+            parent = ""
+            for name in path.split("/"):
+                self.wanted.setdefault(parent, set()).add(name)
+                parent += name + "/"
+
+    async def read(self, path: str, *, max_bytes: int = MAX_CONFIG_BYTES) -> str | None:
+        try:
+            if self.root is None:
+                require_object_id(self.ref)
+                commit = await self.client._get_bounded_json(
+                    f"/repos/{self.repo}/git/commits/{self.ref}",
+                    self.installation,
+                    max_bytes=MAX_MERGE_COMMIT_RESPONSE_BYTES,
+                )
+                self.root = commit_tree_id(commit, self.ref)
+            tree_id = self.root
+            parent = ""
+            parts = path.split("/")
+            for index, name in enumerate(parts):
+                key = (parent, tree_id)
+                saved = self.children.get(key, {})
+                if name in saved:
+                    entry = saved[name]
+                else:
+                    tree = await self.client._get_bounded_json(
+                        f"/repos/{self.repo}/git/trees/{tree_id}",
+                        self.installation,
+                        max_bytes=MAX_MERGE_TREE_RESPONSE_BYTES,
+                    )
+                    entries = immediate_tree_entries(tree, tree_id)
+                    if wanted := self.wanted.get(parent):
+                        self.children[key] = {child: entries.get(child) for child in wanted}
+                    entry = entries.get(name)
+                if entry is None:
+                    return None
+                mode, tree_id = entry
+                allowed_modes = {"100644", "100755"} if index == len(parts) - 1 else {"040000"}
+                if mode not in allowed_modes:
+                    raise GitHubError("policy paths must name regular files in regular directories")
+                parent += name + "/"
+        except MergeTreeEvidenceError as error:
+            raise GitHubError("GitHub did not prove the policy file's Git object type") from error
+        content = await self.client.get_file_text(
+            self.installation, self.repo, path, ref=self.ref, max_bytes=max_bytes
+        )
+        if content is None:
+            raise GitHubError("GitHub could not read the regular policy file found in the tree")
+        return content
 
 
 class GitHubClient:
@@ -2378,6 +2446,11 @@ class GitHubClient:
             raise GitHubError(msg)
         return errors
 
+    def regular_files_at(
+        self, installation_id: int, repository: str, ref: str, *, retain: tuple[str, ...] = ()
+    ) -> RegularFileRead:
+        return _PinnedFiles(self, installation_id, repository, ref, retain).read
+
     async def get_regular_file_text(
         self,
         installation_id: int,
@@ -2394,36 +2467,9 @@ class GitHubClient:
             if not isinstance(default_branch, str):
                 raise GitHubError("policy repository omitted its default branch")
             ref = await self.get_branch_head(installation_id, repository, default_branch)
-        try:
-            require_object_id(ref)
-            commit = await self._get_bounded_json(
-                f"/repos/{repository}/git/commits/{ref}",
-                installation_id,
-                max_bytes=MAX_MERGE_COMMIT_RESPONSE_BYTES,
-            )
-            tree_id = commit_tree_id(commit, ref)
-            parts = path.split("/")
-            for index, name in enumerate(parts):
-                tree = await self._get_bounded_json(
-                    f"/repos/{repository}/git/trees/{tree_id}",
-                    installation_id,
-                    max_bytes=MAX_MERGE_TREE_RESPONSE_BYTES,
-                )
-                entry = immediate_tree_entry(tree, tree_id, name)
-                if entry is None:
-                    return None
-                mode, tree_id = entry
-                allowed_modes = {"100644", "100755"} if index == len(parts) - 1 else {"040000"}
-                if mode not in allowed_modes:
-                    raise GitHubError("policy paths must name regular files in regular directories")
-        except MergeTreeEvidenceError as error:
-            raise GitHubError("GitHub did not prove the policy file's Git object type") from error
-        content = await self.get_file_text(
-            installation_id, repository, path, ref=ref, max_bytes=max_bytes
+        return await self.regular_files_at(installation_id, repository, ref)(
+            path, max_bytes=max_bytes
         )
-        if content is None:
-            raise GitHubError("GitHub could not read the regular policy file found in the tree")
-        return content
 
     async def get_file_text(
         self,

@@ -5,6 +5,7 @@ import json
 import threading
 import time
 from collections.abc import AsyncIterator
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -23,7 +24,7 @@ import extra_codeowners.webhook_ingress as webhook_ingress
 from extra_codeowners import __version__
 from extra_codeowners.build_identity import BuildIdentity
 from extra_codeowners.database import PostgresTlsMode, QueueStore
-from extra_codeowners.github import GitHubRateLimitError
+from extra_codeowners.github import GitHubRateLimitError, RegularFileRead
 from extra_codeowners.manifest import ManifestService
 from extra_codeowners.merge_group_work import MergeGroupQueue
 from extra_codeowners.migrations import upgrade_database
@@ -83,6 +84,11 @@ class StubGitHub:
         return "schema_version = 1\nenabled = false\n"
 
     get_regular_file_text = get_file_text
+
+    def regular_files_at(
+        self, installation_id: int, repository: str, ref: str, *, retain: tuple[str, ...] = ()
+    ) -> RegularFileRead:
+        return partial(self.get_regular_file_text, installation_id, repository, ref=ref)
 
     async def upsert_check_run(self, *args: Any, **values: Any) -> int:
         if self.fail_next_check:
