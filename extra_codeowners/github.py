@@ -484,7 +484,8 @@ class _RequestState:
 
 
 class RegularFileRead(Protocol):
-    async def __call__(self, path: str, *, max_bytes: int = MAX_CONFIG_BYTES) -> str | None: ...
+    async def __call__(self, path: str, *, max_bytes: int = MAX_CONFIG_BYTES) -> str | None:
+        raise NotImplementedError
 
 
 class _PinnedFiles:
