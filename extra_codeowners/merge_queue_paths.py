@@ -156,12 +156,12 @@ def _read_tree_entries(evidence: object, tree_id: str) -> dict[str, tuple[str, s
     return entries
 
 
-def immediate_tree_entry(evidence: object, tree_id: str, name: str) -> tuple[str, str] | None:
-    """Look up a single child in a complete, non-recursive Git tree."""
+def immediate_tree_entries(evidence: object, tree_id: str) -> dict[str, tuple[str, str]]:
+    """Validate all children of a complete, non-recursive Git tree."""
     entries = _read_tree_entries(evidence, tree_id)
     if any("/" in path for path in entries):
         raise MergeTreeEvidenceError("GitHub returned a recursive tree for a direct lookup")
-    return entries.get(name)
+    return entries
 
 
 def _tree_entries(evidence: object, tree_id: str) -> dict[str, tuple[str, str]]:
