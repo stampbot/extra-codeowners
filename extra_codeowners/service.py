@@ -421,6 +421,21 @@ def _required_string(value: Any, field: str) -> str:
     return value
 
 
+def _open_on_listed_head(job: JobRequest, pull: dict[str, Any]) -> bool:
+    """Return whether GitHub still reports this pull request open on the queued head."""
+    head = _required_object(pull.get("head"), "pull_request.head")
+    base = _required_object(pull.get("base"), "pull_request.base")
+    repository = _required_object(base.get("repo"), "pull_request.base.repo")
+    return (
+        pull.get("state") == "open"
+        and head.get("sha") == job.head_sha_hint
+        and normalize_repository_full_name(
+            _required_string(repository.get("full_name"), "base.repo.full_name")
+        )
+        == job.repository_full_name
+    )
+
+
 def _required_nonnegative_int(value: Any, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         msg = f"GitHub response omitted {field}"
@@ -1381,18 +1396,10 @@ class EvaluationService:
         pull = await self.github.get_pull(
             job.installation_id, job.repository_full_name, job.pull_number
         )
-        head = _required_object(pull.get("head"), "pull_request.head")
+        if not _open_on_listed_head(job, pull):
+            return None
         base = _required_object(pull.get("base"), "pull_request.base")
         repository = _required_object(base.get("repo"), "pull_request.base.repo")
-        if (
-            pull.get("state") != "open"
-            or head.get("sha") != job.head_sha_hint
-            or normalize_repository_full_name(
-                _required_string(repository.get("full_name"), "base.repo.full_name")
-            )
-            != job.repository_full_name
-        ):
-            return None
         base_ref = _required_string(base.get("ref"), "base.ref")
         count = _required_nonnegative_int(pull.get("changed_files"), "changed_files")
         if count >= MAX_PULL_FILES:
@@ -1454,6 +1461,29 @@ class EvaluationService:
             return fingerprint
         except (ValidationError, ValueError, PullRequestTooLargeError):
             return None
+
+    async def base_refresh_failure_published(self, job: JobRequest) -> bool:
+        """Report whether a base update reached a head that already shows its failure.
+
+        The audit is read first so only a recorded failure costs GitHub
+        requests. The check itself is the evidence: a visible success or an
+        interim failure must take the revoke-first path. So must a pull
+        request that closed or moved off the listed head, because only that
+        path fences the head GitHub now reports.
+        """
+        if not await asyncio.to_thread(self.store.base_recheck_failure_recorded, job):
+            return False
+        pull = await self.github.get_pull(
+            job.installation_id, job.repository_full_name, job.pull_number
+        )
+        if not _open_on_listed_head(job, pull):
+            return False
+        return await self.github.has_published_failure(
+            job.installation_id,
+            job.repository_full_name,
+            validate_head_sha(job.head_sha_hint or ""),
+            self.settings.check_name,
+        )
 
     async def authority_followup_required(
         self,
@@ -2909,21 +2939,28 @@ class Worker:
                     # Queue before revocation: it may discover and queue a
                     # newer head, which this listed-head request must not replace.
                     if request.reason == "push.repository_base":
+                        fingerprint = None
+                        failure_published = False
                         try:
                             fingerprint = await self.evaluator.base_refresh_fingerprint(
                                 request, preserving_sources
                             )
+                            if fingerprint is None:
+                                failure_published = (
+                                    await self.evaluator.base_refresh_failure_published(request)
+                                )
                         except (GitHubRateLimitError, RecoveryBudgetDeferredError):
                             raise
                         except (GitHubError, ValueError):
                             # Failed preflight is not permission to retain a
-                            # success. Still try the normal fast revocation.
-                            fingerprint = None
+                            # result. Still try the normal fast revocation.
+                            pass
                         if await asyncio.to_thread(
                             self.store.enqueue_base_recheck,
                             request,
                             self.settings.reconcile_recheck_seconds,
                             fingerprint=fingerprint,
+                            failure_published=failure_published,
                         ):
                             return
                     else:

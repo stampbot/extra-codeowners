@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from functools import partial
 from time import monotonic
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from alembic.config import Config
@@ -131,8 +131,12 @@ def test_postgres_merge_group_claim_is_exclusive_and_revoked_across_replicas(
 
 
 # Verifies XCO-009, XCO-010, XCO-018.
+@pytest.mark.parametrize(
+    ("conclusion", "proof"),
+    [("success", {"fingerprint": "f" * 64}), ("failure", {"failure_published": True})],
+)
 def test_postgres_base_refresh_and_dismissal_keep_stronger_work_across_replicas(
-    postgres_store: QueueStore,
+    postgres_store: QueueStore, conclusion: str, proof: dict[str, Any]
 ) -> None:
     store = postgres_store
     peer = QueueStore(postgres_url())
@@ -153,16 +157,16 @@ def test_postgres_base_refresh_and_dismissal_keep_stronger_work_across_replicas(
         initial = store.claim("initial-worker", 60, require_shared_head_ready=True)
         assert initial is not None and store.complete(initial, "initial-worker")
         store.record_audit(
-            "example/project", 41, head, "success", {"base_evidence_fingerprint": "f" * 64}
+            "example/project", 41, head, conclusion, {"base_evidence_fingerprint": "f" * 64}
         )
-        assert peer.enqueue_base_recheck(base, 900, fingerprint="f" * 64)
+        assert peer.enqueue_base_recheck(base, 900, **proof)
         old = store.claim("old-worker", 60, "recovery", require_shared_head_ready=True)
         assert old is not None and old.reason == BASE_RECHECK_REASON
         start = threading.Barrier(2)
 
         def refresh() -> None:
             start.wait(timeout=5)
-            store.enqueue_base_recheck(base, 900, fingerprint="f" * 64)
+            store.enqueue_base_recheck(base, 900, **proof)
 
         def dismiss() -> None:
             start.wait(timeout=5)
@@ -193,6 +197,60 @@ def test_postgres_base_refresh_and_dismissal_keep_stronger_work_across_replicas(
         latest = peer.claim("new-worker", 60, "interactive", require_shared_head_ready=True)
         assert latest is not None and not latest.keeps_published_check
         assert store.shared_head_generation_is_publishable(latest, head)
+    finally:
+        peer.close()
+
+
+# Verifies XCO-010, XCO-017, XCO-018.
+def test_postgres_base_refresh_keeps_a_published_failure_across_replicas(
+    postgres_store: QueueStore,
+) -> None:
+    store = postgres_store
+    peer = QueueStore(postgres_url())
+    head = "a" * 40
+    base = JobRequest(
+        17,
+        "example/project",
+        41,
+        "push.repository_base",
+        head,
+        work_class="recovery",
+        base_ref_hint="main",
+    )
+    try:
+        store.enqueue(JobRequest(17, "example/project", 41, "pull_request.opened", head))
+        invalidation = store.claim_shared_head_invalidation("initial-head", 60)
+        assert invalidation is not None and store.complete_shared_head_invalidation(invalidation)
+        initial = store.claim("initial-worker", 60, require_shared_head_ready=True)
+        assert initial is not None and store.complete(initial, "initial-worker")
+        store.record_audit("example/project", 41, head, "failure", {})
+        generation = store.shared_head_generation(17, "example/project", head)
+
+        assert peer.base_recheck_failure_recorded(base)
+        assert peer.enqueue_base_recheck(base, 900, failure_published=True)
+        recheck = store.claim("recheck-worker", 60, "recovery", require_shared_head_ready=True)
+        assert recheck is not None and recheck.reason == BASE_RECHECK_REASON
+        assert recheck.keeps_published_check
+        assert recheck.shared_head_generation == generation
+        assert peer.claim_shared_head_invalidation("head-worker", 60) is None
+
+        # A second push supersedes the in-flight evidence without a reset.
+        assert store.enqueue_base_recheck(base, 900, failure_published=True)
+        assert not peer.is_current_claim(recheck)
+        assert store.shared_head_generation(17, "example/project", head) == generation
+        latest = peer.claim("latest-worker", 60, "recovery", require_shared_head_ready=True)
+        assert latest is not None and latest.keeps_published_check
+        assert store.complete(latest, "latest-worker")
+
+        # Once another replica records a success, a failure read is no proof.
+        peer.record_audit(
+            "example/project", 41, head, "success", {"base_evidence_fingerprint": "f" * 64}
+        )
+        assert not store.base_recheck_failure_recorded(base)
+        assert not store.enqueue_base_recheck(base, 900, failure_published=True)
+        revocation = peer.claim_shared_head_invalidation("head-worker", 60)
+        assert revocation is not None and revocation.head_sha == head
+        assert store.shared_head_generation(17, "example/project", head) == generation + 1
     finally:
         peer.close()
 

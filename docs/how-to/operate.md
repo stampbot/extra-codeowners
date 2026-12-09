@@ -94,9 +94,10 @@ testing missed-webhook recovery. The enqueue record alone does not prove that
 evaluation completed or that no other trigger arrived.
 
 `evaluation_started` includes the job's current `reason`. A repository base
-push can queue `base_branch_recheck` when fresh base-side inputs match a
-confirmed head's successful audit. It leaves the check alone until the
-assessment changes. Changed or unprovable inputs block first. A timer uses `scheduled_recheck`.
+push can queue `base_branch_recheck` for a confirmed head in two cases: fresh
+base-side inputs match its successful audit, or GitHub still shows the failure
+its audit records. Either way it leaves the check alone until the assessment
+changes. Changed or unprovable inputs block first. A timer uses `scheduled_recheck`.
 `shared_head_invalidation` or a direct review reason follows the blocking path.
 Use the current job reason and its trace, not the discovery log alone, to
 explain a reset.
@@ -419,9 +420,9 @@ An upgrade to `0007_reconciliation_completion` rechecks retained completions fro
 Reconciliation blocks the check first when it discovers a changed head or
 cannot confirm the previous completion. An eligible timer recheck keeps the
 published result until fresh evidence produces a different result. A base
-recheck also requires fresh inputs matching the prior successful audit. Failure,
-worker loss, or a sufficiently long deferral converts it back to revoke-first
-work, as the [base-refresh decision](../explanation/adrs/2026-11-12-keep-valid-results-on-base-refresh.md)
+recheck of a success also requires fresh inputs matching the prior successful
+audit. A failed attempt, worker loss, or a sufficiently long deferral converts it back
+to revoke-first work, as the [base-refresh decision](../explanation/adrs/2026-11-12-keep-valid-results-on-base-refresh.md)
 describes. Choose the scan and recheck intervals with that stale-evidence
 window and the installation's API budget in mind.
 
@@ -430,14 +431,31 @@ They don't infer approval from an unchanged head or the push's filenames.
 Discovery retains success only after matching parsed policy, effective owners,
 changed paths and statuses, labels, head, base ref, applicable author identity
 and runtime options to the successful audit. Changed or unprovable inputs
-revoke success before full evaluation. Older audits lack this comparison and
+revoke success before full evaluation. Older successful audits lack this comparison and
 take the blocking path until a fresh successful evaluation records it.
 Direct review dismissal and other revoking triggers still block
 first. A long queue can extend convergence; the recheck retry limit is not a
 promise to update GitHub within that interval.
 
+A pull request that is still waiting for approval keeps its failure across a
+base push. Discovery reads the pull request and its check. If the pull
+request is still open on the listed head and the App's latest check there is
+an evaluated failure, it queues the recheck without a reset. A merge to
+a busy branch therefore shouldn't produce a `shared_head_invalidation`
+evaluation for each unapproved pull request.
+
+The check is still reset when the head has no confirmed completion, its audit
+doesn't record a failure, the pull request closed or moved to another head,
+or the App's latest check isn't an evaluated failure: an interim failure, a
+success, or no check. A failed lookup, stronger
+queued work, and a queued recheck that is old, failed or reclaimed reset it
+too. The
+[failing-result decision](../explanation/adrs/2026-12-09-keep-failing-results-on-base-refresh.md) has the reasoning.
+
 During a rolling upgrade, older workers don't recognize `base_branch_recheck`
-and can still reset those checks. Verify both replicas' runtime identities
+and can still reset those checks. A worker that predates failing-result
+retention still resets a failing check when it claims the fan-out job. Verify
+both replicas' runtime identities
 before judging whether the new behavior is active. No database migration or
 configuration change is needed for this reason value.
 

@@ -287,6 +287,16 @@ def _check_run_matches(run: dict[str, Any], payload: dict[str, Any]) -> bool:
     )
 
 
+def _is_interim_failure(run: dict[str, Any]) -> bool:
+    """Return whether a check's failure only blocks until an evaluation finishes."""
+    external_id = run.get("external_id")
+    return (
+        run.get("conclusion") == "failure"
+        and isinstance(external_id, str)
+        and external_id.startswith(PENDING_CHECK_EXTERNAL_ID_PREFIX)
+    )
+
+
 def _dco_repository_path(repository: str) -> str:
     """Validate an exact repository name before using it in a DCO REST path."""
     if (
@@ -2696,6 +2706,29 @@ class GitHubClient:
             is not None
         )
 
+    async def has_published_failure(
+        self,
+        installation_id: int,
+        repository: str,
+        head_sha: str,
+        check_name: str,
+    ) -> bool:
+        """Return whether this App's latest check on a commit is an evaluated failure.
+
+        An interim failure written by a reset or a starting evaluation is
+        also a completed ``failure``. Its pending external ID marks it as
+        awaiting evaluation, so it does not count as a published result.
+        """
+        run = await self._latest_check_run(installation_id, repository, head_sha, check_name)
+        return (
+            run is not None
+            and run.get("status") == "completed"
+            and run.get("conclusion") == "failure"
+            # A result this client published always carries an external ID.
+            and isinstance(run.get("external_id"), str)
+            and not _is_interim_failure(run)
+        )
+
     async def existing_check_run_id(
         self,
         installation_id: int,
@@ -2893,13 +2926,7 @@ class GitHubClient:
             "completed",
         }:
             raise GitHubError("check-run response omitted a supported status")
-        external_id = result.get("external_id")
-        pending_failure = (
-            result.get("conclusion") == "failure"
-            and isinstance(external_id, str)
-            and external_id.startswith(PENDING_CHECK_EXTERNAL_ID_PREFIX)
-        )
-        return status == "completed" and not pending_failure
+        return status == "completed" and not _is_interim_failure(result)
 
     async def reset_check_run(
         self,
