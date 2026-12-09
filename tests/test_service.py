@@ -165,6 +165,9 @@ class EnrolledAuthorityEvaluator:
     async def base_refresh_fingerprint(self, request: JobRequest, sources: Any) -> None:
         return None
 
+    async def base_refresh_failure_published(self, request: JobRequest) -> bool:
+        return False
+
     async def authority_followup_required(
         self,
         request: JobRequest,
@@ -366,6 +369,16 @@ required_labels = ["autoapprove"]
         check_name: str,
     ) -> bool:
         return bool(self.checks)
+
+    async def has_published_failure(
+        self,
+        installation_id: int,
+        repository: str,
+        head_sha: str,
+        check_name: str,
+    ) -> bool:
+        latest = self.checks[-1] if self.checks else {}
+        return latest.get("status") == "completed" and latest.get("conclusion") == "failure"
 
     async def existing_check_run_id(
         self,
@@ -2430,18 +2443,235 @@ async def test_base_fanout_keeps_confirmed_check_and_waits_for_authority(tmp_pat
     await EvaluationService(settings(), github, store).evaluate_job(initial)  # type: ignore[arg-type]
     assert store.complete(initial, "test-worker")
     github.checks[:] = [github.checks[-1]]
+    github.has_published_failure = AsyncMock(wraps=github.has_published_failure)  # type: ignore[method-assign]
     store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
     claimed = store.claim_authority("test-worker", 60)
     assert claimed is not None
     worker = Worker(settings(), store, EvaluationService(settings(), github, store), "test-worker")  # type: ignore[arg-type]
 
     assert await worker._process_authority(claimed) == "completed"
+    # A proven success never spends the failure path's check read.
+    github.has_published_failure.assert_not_awaited()
     assert len(github.checks) == 1
     assert store.claim_shared_head_invalidation("head-worker", 60) is None
     evaluation = store.claim("test-worker", 60)
     assert evaluation is not None and evaluation.keeps_published_check
     await worker.evaluator.evaluate_job(evaluation)
     assert [check["status"] for check in github.checks[1:]] == ["completed"]
+
+
+def failing_pull_fanout(tmp_path: Path) -> tuple[FakeGitHub, QueueStore, Worker]:
+    """Return a pull request whose only review cannot satisfy its human-owned path."""
+    github = FakeGitHub(changed_path="README.md")
+    github.list_open_pulls = AsyncMock(  # type: ignore[attr-defined]
+        return_value=[{"number": 3, "head": {"sha": HEAD}, "base": {"ref": "main"}}]
+    )
+    store = migrated_store(f"sqlite:///{tmp_path / 'base-failure.db'}")
+    worker = Worker(settings(), store, EvaluationService(settings(), github, store), "test-worker")  # type: ignore[arg-type]
+    return github, store, worker
+
+
+async def publish_failure(github: FakeGitHub, store: QueueStore, worker: Worker) -> None:
+    initial = job(store)
+    await worker.evaluator.evaluate_job(initial)
+    assert store.complete(initial, "test-worker")
+    github.checks[:] = [github.checks[-1]]
+    assert github.checks[0]["conclusion"] == "failure"
+
+
+# Verifies XCO-017, XCO-018.
+@pytest.mark.asyncio
+async def test_base_fanout_keeps_published_failure_until_recheck_differs(tmp_path: Path) -> None:
+    github, store, worker = failing_pull_fanout(tmp_path)
+    await publish_failure(github, store, worker)
+    generation = store.shared_head_generation(2, "example/project", HEAD)
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
+    authority = store.claim_authority("test-worker", 60)
+    assert authority is not None
+
+    assert await worker._process_authority(authority) == "completed"
+
+    # Fan-out neither resets the check nor schedules an exact-head reset.
+    assert len(github.checks) == 1
+    assert store.claim_shared_head_invalidation("head-worker", 60) is None
+    assert store.shared_head_generation(2, "example/project", HEAD) == generation
+    evaluation = store.claim("test-worker", 60)
+    assert evaluation is not None and evaluation.reason == BASE_RECHECK_REASON
+    assert evaluation.keeps_published_check
+    await worker.evaluator.evaluate_job(evaluation)
+    # The only request is the completed result, flagged to skip an identical check.
+    assert [check["status"] for check in github.checks[1:]] == ["completed"]
+    assert github.checks[-1]["conclusion"] == "failure"
+    assert github.checks[-1]["skip_if_unchanged"] is True
+
+
+# Verifies XCO-009, XCO-018.
+@pytest.mark.asyncio
+async def test_base_change_that_satisfies_a_failing_pull_waits_for_authority(
+    tmp_path: Path,
+) -> None:
+    github, store, worker = failing_pull_fanout(tmp_path)
+    await publish_failure(github, store, worker)
+    # The base update leaves only a delegated path in the pull request's diff.
+    github.changed_path = "uv.lock"
+    push = AuthorityRequest(2, "example/project", "main", "push.repository_base")
+    request = JobRequest(
+        2,
+        "example/project",
+        3,
+        "push.repository_base",
+        HEAD,
+        work_class="recovery",
+        base_ref_hint="main",
+    )
+    assert store.enqueue_base_recheck(request, 900, failure_published=True)
+    running = store.claim("test-worker", 60)
+    assert running is not None and running.keeps_published_check
+
+    # Another push lands while that recheck is collecting evidence.
+    store.enqueue_authority(push)
+    assert await worker._process(running) == "authority_deferred"
+    assert len(github.checks) == 1 and github.checks[0]["conclusion"] == "failure"
+    # Nor can a fresh recheck start while discovery is still pending.
+    assert store.enqueue_base_recheck(request, 900, failure_published=True)
+    assert store.claim("test-worker", 60) is None
+
+    authority = store.claim_authority("test-worker", 60)
+    assert authority is not None
+    assert await worker._process_authority(authority) == "completed"
+    assert len(github.checks) == 1
+    assert store.claim_shared_head_invalidation("head-worker", 60) is None
+    evaluation = store.claim("test-worker", 60)
+    assert evaluation is not None and evaluation.keeps_published_check
+    await worker.evaluator.evaluate_job(evaluation)
+    assert [check["status"] for check in github.checks[1:]] == ["completed"]
+    assert github.checks[-1]["conclusion"] == "success"
+
+
+# Verifies XCO-001, XCO-018.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("visible", ["interim", "success", "lookup_error"])
+async def test_recorded_failure_that_github_does_not_show_revokes_before_evaluation(
+    tmp_path: Path, visible: str
+) -> None:
+    github, store, worker = failing_pull_fanout(tmp_path)
+    await publish_failure(github, store, worker)
+    if visible == "interim":
+        await github.reset_check_run(2, "example/project", 99, "extra-codeowners")
+    elif visible == "success":
+        github.checks.append({"status": "completed", "conclusion": "success"})
+    elif visible == "lookup_error":
+        github.has_published_failure = AsyncMock(side_effect=GitHubError("check unavailable"))  # type: ignore[method-assign]
+    written = len(github.checks)
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
+    authority = store.claim_authority("test-worker", 60)
+    assert authority is not None
+
+    assert await worker._process_authority(authority) == "completed"
+
+    assert len(github.checks) == written + 1
+    assert github.checks[-1]["status"] == "in_progress"
+    assert store.claim_shared_head_invalidation("head-worker", 60) is not None
+
+
+# Verifies XCO-002, XCO-018.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["moved", "closed", "transferred"])
+async def test_recorded_failure_is_not_kept_once_the_pull_left_its_listed_head(
+    tmp_path: Path, change: str
+) -> None:
+    github, store, worker = failing_pull_fanout(tmp_path)
+    await publish_failure(github, store, worker)
+    live_head = "d" * 40
+    listed_pull = github.get_pull
+
+    async def changed_pull(installation_id: int, repository: str, number: int) -> dict[str, Any]:
+        pull = await listed_pull(installation_id, repository, number)
+        if change == "moved":
+            pull["head"]["sha"] = live_head
+        elif change == "closed":
+            pull["state"] = "closed"
+        else:
+            pull["base"]["repo"]["full_name"] = "example/renamed"
+        return pull
+
+    github.get_pull = changed_pull  # type: ignore[method-assign]
+    github.has_published_failure = AsyncMock(wraps=github.has_published_failure)  # type: ignore[method-assign]
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
+    authority = store.claim_authority("test-worker", 60)
+    assert authority is not None
+
+    assert await worker._process_authority(authority) == "completed"
+
+    # The failure on the listed head proves nothing about the pull request now.
+    github.has_published_failure.assert_not_awaited()
+    fenced: set[str] = set()
+    while invalidation := store.claim_shared_head_invalidation("head-worker", 60):
+        fenced.add(invalidation.head_sha)
+    assert HEAD in fenced
+    if change == "moved":
+        # Fast revocation fences and blocks the head GitHub reports instead.
+        assert live_head in fenced
+        assert github.checks[-1]["head_sha"] == live_head
+        assert github.checks[-1]["status"] == "in_progress"
+    elif change == "closed":
+        assert len(github.checks) == 1
+    else:
+        assert github.checks[-1]["status"] == "in_progress"
+
+
+# Verifies XCO-001, XCO-018.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "outcome", "promoted"),
+    [
+        (GitHubRateLimitError(403, "GET", "/check-runs", "limited", 60), "rate_limited", True),
+        (RecoveryBudgetDeferredError(600), "budget_deferred", False),
+    ],
+)
+async def test_paused_check_read_keeps_the_fence_without_retaining_a_failure(
+    tmp_path: Path, error: Exception, outcome: str, promoted: bool
+) -> None:
+    github, store, worker = failing_pull_fanout(tmp_path)
+    await publish_failure(github, store, worker)
+    github.has_published_failure = AsyncMock(side_effect=error)  # type: ignore[method-assign]
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
+    authority = store.claim_authority("test-worker", 60)
+    assert authority is not None
+
+    assert await worker._process_authority(authority) == outcome
+
+    # The pause is neither proof nor a completed revocation: discovery retries.
+    assert len(github.checks) == 1
+    with store.session() as session:
+        assert session.get(AuthorityJob, authority.id) is not None
+        queued = session.scalar(select(EvaluationJob))
+        if promoted:
+            assert queued is not None and queued.work_class == "interactive"
+            assert queued.reason == "push.repository_base"
+        else:
+            assert queued is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recorded", [None, "success"])
+async def test_base_refresh_reads_the_check_only_for_a_recorded_failure(
+    tmp_path: Path, recorded: str | None
+) -> None:
+    github = FakeGitHub(changed_path="README.md")
+    github.checks.append({"status": "completed", "conclusion": "failure"})
+    github.has_published_failure = AsyncMock(return_value=True)  # type: ignore[method-assign]
+    store = migrated_store(f"sqlite:///{tmp_path / 'base-failure-read.db'}")
+    if recorded is not None:
+        store.record_audit("example/project", 3, HEAD, recorded, {})
+    request = JobRequest(2, "example/project", 3, "push.repository_base", HEAD)
+    evaluator = EvaluationService(settings(), github, store)  # type: ignore[arg-type]
+
+    assert not await evaluator.base_refresh_failure_published(request)
+    github.has_published_failure.assert_not_awaited()
+    store.record_audit("example/project", 3, HEAD, "failure", {})
+    assert await evaluator.base_refresh_failure_published(request)
+    github.has_published_failure.assert_awaited_once()
 
 
 # Verifies XCO-001, XCO-018.

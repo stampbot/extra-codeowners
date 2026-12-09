@@ -136,11 +136,15 @@ stable ID; a test that verifies one names that ID in a comment.
     that would retry more than one recheck interval after the recheck was
     queued blocks the check before the retry evaluates.
 14. **XCO-018.** A base refresh may retain a result only for a confirmed current
-    head, an eligible first attempt, and fresh base-side inputs matching its
-    successful audit. Changed or unprovable inputs block first. It cannot weaken stronger queued work,
-    extend a preserving recheck's original deadline, or bypass authority,
-    generation and publication checks. Failure, worker loss or a retry beyond
-    one recheck interval makes that recheck revoke-first work.
+    head and an eligible first attempt. A success also needs fresh base-side
+    inputs matching its successful audit; changed or unprovable inputs block
+    first. A failing result also needs an audit that records it, a pull
+    request still open on that head, and this App's evaluated failure still
+    on the head; an interim failure or any other visible state blocks first. A base refresh cannot weaken stronger
+    queued work, extend a preserving recheck's original deadline, or bypass
+    authority, generation and publication checks. A failed attempt, worker
+    loss or a retry beyond one recheck interval makes that recheck
+    revoke-first work.
 15. **XCO-019.** Active-sweep skips require a completed repository's immutable
     ID and current route in fresh authenticated membership. Read-skip evidence
     expires; separate cycle coverage cannot authorize a skip. Both are discarded
@@ -153,12 +157,24 @@ stable ID; a test that verifies one names that ID in a comment.
 
 A repository base push requests a fresh assessment; it doesn't prove an
 approval was withdrawn. Discovery compares fresh base-side inputs with the
-successful assessment before retaining a confirmed head's result. A changed
+successful assessment before retaining a confirmed head's success. A changed
 policy, effective owner set or diff takes the blocking path before full
 evaluation; a missing audit or failed comparison does too. An old success can
 still remain visible until discovery reaches it. The
 [base-refresh decision](adrs/2026-11-12-keep-valid-results-on-base-refresh.md)
 records these limits and supersedes the older timer-only restriction.
+
+Discovery treats a failing result differently because it is already the most
+restrictive result the check can show. It keeps one in place when the head's
+audit records it, the pull request is still open on that head and GitHub
+still shows the failure, without comparing base-side inputs. Discovery reads
+the check because the audit can lag behind it, and a
+visible success must never be kept on the strength of a failure audit. Until
+the recheck finishes, a kept failure can name an owner the update no longer
+requires. The
+[failing-result decision](adrs/2026-12-09-keep-failing-results-on-base-refresh.md)
+records the reasoning.
+
 Direct review, label and PR triggers and other authority changes still revoke
 first. No new success may bypass pending authority discovery (XCO-009).
 

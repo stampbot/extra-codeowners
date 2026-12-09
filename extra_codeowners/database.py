@@ -1497,10 +1497,34 @@ class QueueStore:
                 value if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) else None
             )
 
+    def base_recheck_failure_recorded(self, request: JobRequest) -> bool:
+        """Return whether the latest audit for this exact head is a failure."""
+        with self._sessions() as session:
+            return (
+                session.scalar(
+                    select(EvaluationAudit.id).where(
+                        EvaluationAudit.repository_full_name == request.repository_full_name,
+                        EvaluationAudit.pull_number == request.pull_number,
+                        EvaluationAudit.head_sha == request.head_sha_hint,
+                        EvaluationAudit.conclusion == "failure",
+                    )
+                )
+                is not None
+            )
+
     def enqueue_base_recheck(
-        self, request: JobRequest, recheck_seconds: int, *, fingerprint: str | None = None
+        self,
+        request: JobRequest,
+        recheck_seconds: int,
+        *,
+        fingerprint: str | None = None,
+        failure_published: bool = False,
     ) -> bool:
-        """Reassess a base push without revoking a confirmed unchanged head.
+        """Reassess a base push without revoking a confirmed head's proven result.
+
+        ``fingerprint`` proves a success: fresh base-side inputs must match its
+        audit. ``failure_published`` proves a failure: the caller read this
+        App's completed failure on the head, and the audit must record one.
 
         Supersede older queued observations, but preserve a stronger trigger
         and the oldest recheck deadline. Publication still waits for authority
@@ -1518,8 +1542,51 @@ class QueueStore:
                 recheck_seconds,
                 force=True,
                 fingerprint=fingerprint,
+                failure_published=failure_published,
             )
             == "preserving"
+        )
+
+    @staticmethod
+    def _base_recheck_proven_in_session(
+        session: Session,
+        request: JobRequest,
+        state: ReconciliationState | None,
+        *,
+        fingerprint: str | None,
+        failure_published: bool,
+    ) -> bool:
+        """Return whether a base refresh may keep this head's published result.
+
+        Keeping a success needs fresh base-side inputs that match its audit.
+        A failure already blocks, so keeping it needs only the caller's read
+        of that failure on GitHub. An unrecognized conclusion proves nothing.
+        """
+        if (
+            (fingerprint is None and not failure_published)
+            or state is None
+            or state.head_sha != request.head_sha_hint
+            or state.confirmed_completed_at != state.completed_at
+        ):
+            return False
+        audit = session.scalar(
+            select(EvaluationAudit)
+            .where(
+                EvaluationAudit.repository_full_name == request.repository_full_name,
+                EvaluationAudit.pull_number == request.pull_number,
+                EvaluationAudit.head_sha == request.head_sha_hint,
+            )
+            .with_for_update()
+        )
+        if audit is None:
+            return False
+        if audit.conclusion == "failure":
+            return failure_published
+        return (
+            audit.conclusion == "success"
+            and fingerprint is not None
+            and re.fullmatch(r"[0-9a-f]{64}", fingerprint) is not None
+            and audit.details.get("base_evidence_fingerprint") == fingerprint
         )
 
     def _enqueue_recheck(
@@ -1529,6 +1596,7 @@ class QueueStore:
         *,
         force: bool = False,
         fingerprint: str | None = None,
+        failure_published: bool = False,
     ) -> Literal["unchanged", "preserving", "revoking"]:
         if request.work_class != WORK_CLASS_RECOVERY:
             raise ValueError("reconciliation work must use the recovery class")
@@ -1556,30 +1624,13 @@ class QueueStore:
                     self._lock_shared_head_epoch_in_session(session, request)
                     existing = session.scalar(select(EvaluationJob).where(*key).with_for_update())
                     state = session.get(ReconciliationState, state_key, with_for_update=True)
-                    proven = False
-                    if (
-                        force
-                        and fingerprint is not None
-                        and re.fullmatch(r"[0-9a-f]{64}", fingerprint)
-                    ):
-                        audit = session.scalar(
-                            select(EvaluationAudit)
-                            .where(
-                                EvaluationAudit.repository_full_name
-                                == request.repository_full_name,
-                                EvaluationAudit.pull_number == request.pull_number,
-                                EvaluationAudit.head_sha == request.head_sha_hint,
-                                EvaluationAudit.conclusion == "success",
-                            )
-                            .with_for_update()
-                        )
-                        proven = (
-                            audit is not None
-                            and audit.details.get("base_evidence_fingerprint") == fingerprint
-                            and state is not None
-                            and state.head_sha == request.head_sha_hint
-                            and state.confirmed_completed_at == state.completed_at
-                        )
+                    proven = force and self._base_recheck_proven_in_session(
+                        session,
+                        request,
+                        state,
+                        fingerprint=fingerprint,
+                        failure_published=failure_published,
+                    )
                     if existing is not None:
                         if existing.head_sha_hint == request.head_sha_hint:
                             disposition: Literal["unchanged", "preserving", "revoking"] = (

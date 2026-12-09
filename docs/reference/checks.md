@@ -56,13 +56,17 @@ in an enrolled repository:
    managed check remains unenrolled and gets no check.
 
    A first eligible timer recheck leaves a confirmed result in place instead.
-   A base-branch recheck does so only after fresh base-side inputs match the
-   prior successful audit; changed or unprovable inputs block first. Both
-   still fetch fresh approval evidence and
-   publishes only after the remaining checks below. If the result and output
+   A base-branch recheck leaves a success in place only after fresh base-side
+   inputs match the prior successful audit; changed or unprovable inputs block
+   first. It leaves a failure in place only when the head's audit records
+   one, the pull request is still open on that head, and the App's latest
+   check there is an evaluated failure, not an interim one. Each recheck still
+   fetches fresh approval evidence and publishes only after the remaining
+   checks below. If the result and output
    match, it makes no Check Run write. Other triggers and new or unconfirmed
-   heads still block first. Failure, worker loss or prolonged deferral ends
-   that retention; see the [base-refresh decision](../explanation/adrs/2026-11-12-keep-valid-results-on-base-refresh.md).
+   heads still block first. A failed attempt, worker loss or prolonged deferral ends
+   that retention; see the [base-refresh decision](../explanation/adrs/2026-11-12-keep-valid-results-on-base-refresh.md)
+   and the [failing-result decision](../explanation/adrs/2026-12-09-keep-failing-results-on-base-refresh.md).
 3. Confirms that the worker still owns the current leased pull-request
    generation. The captured shared generation must be current and its
    exact-head invalidation must have finished. A newer direct trigger on any
@@ -151,7 +155,8 @@ An installation-wide job creates a repository fence covering every base for each
 For each affected open pull request, fan-out advances the exact-head
 invalidation generation and queues evaluation in one transaction. It then
 attempts a best-effort fast reset. A successful reset does not create another
-generation.
+generation. A base push is the exception: a head that qualifies for
+`base_branch_recheck` keeps its current generation and gets no reset.
 
 Repeated pushes coalesce into one discovery job per installation and repository. Up to 100 target branches share each listing pass. A 101st distinct branch broadens that batch to every base. Arrivals during a scan collect in one later batch without discarding current progress. The shared fence blocks publication for the repository until it finishes, even for queued PRs outside its selected branches.
 
@@ -254,6 +259,8 @@ status describes the Check Run, not the worker job. The client marks pending
 work with an `extra-codeowners:pending:` prefix in the Check Run's `external_id`
 and removes that prefix when publishing the evaluation result. This lets the
 close handler distinguish an interim failure from a finished evaluation.
+Base-push fan-out reads the same marker, so it never keeps an interim failure
+in place as though it were a result.
 If the last pull request using the commit closes first, the handler cancels
 the unfinished check. Finished evaluation results remain unchanged.
 

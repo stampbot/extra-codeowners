@@ -1068,7 +1068,7 @@ def test_confirmed_unchanged_head_recheck_does_not_reset_the_published_check(
     assert store.shared_head_generation_is_publishable(recheck, "a" * 40)
 
 
-def claim_scheduled_recheck(store: QueueStore) -> ClaimedJob:
+def claim_scheduled_recheck(store: QueueStore, conclusion: str = "success") -> ClaimedJob:
     """Complete one direct evaluation, then claim its due timer recheck."""
     store.enqueue(JobRequest(17, "example/project", 41, "pull_request.opened", "a" * 40))
     invalidation = store.claim_shared_head_invalidation("head-worker", 60, "interactive")
@@ -1078,7 +1078,11 @@ def claim_scheduled_recheck(store: QueueStore) -> ClaimedJob:
     assert claimed is not None
     assert store.complete(claimed, "foreground-worker") is True
     store.record_audit(
-        "example/project", 41, "a" * 40, "success", {"base_evidence_fingerprint": "f" * 64}
+        "example/project",
+        41,
+        "a" * 40,
+        conclusion,
+        {"base_evidence_fingerprint": "f" * 64} if conclusion == "success" else {},
     )
     with store.session() as session:
         state = session.get(ReconciliationState, (17, "example/project", 41))
@@ -1125,14 +1129,25 @@ def base_recheck_request() -> JobRequest:
     )
 
 
+# What fan-out must supply to keep each recorded conclusion: fresh inputs
+# matching a success, or a read of the failure GitHub still shows.
+BASE_RECHECK_PROOF: dict[str, dict[str, Any]] = {
+    "success": {"fingerprint": "f" * 64},
+    "failure": {"failure_published": True},
+}
+
+
 # Verifies XCO-017, XCO-010.
-def test_base_recheck_does_not_wait_for_timer_or_advance_confirmed_head(tmp_path: Path) -> None:
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+def test_base_recheck_does_not_wait_for_timer_or_advance_confirmed_head(
+    tmp_path: Path, conclusion: str
+) -> None:
     store = make_store(tmp_path)
-    previous = claim_scheduled_recheck(store)
+    previous = claim_scheduled_recheck(store, conclusion)
     assert store.complete(previous, "recovery-worker")
     generation = store.shared_head_generation(17, "example/project", "a" * 40)
 
-    assert store.enqueue_base_recheck(base_recheck_request(), 900, fingerprint="f" * 64)
+    assert store.enqueue_base_recheck(base_recheck_request(), 900, **BASE_RECHECK_PROOF[conclusion])
     claimed = store.claim("replacement", 60, "recovery", require_shared_head_ready=True)
     assert claimed is not None and claimed.reason == BASE_RECHECK_REASON
     assert claimed.keeps_published_check
@@ -1140,13 +1155,17 @@ def test_base_recheck_does_not_wait_for_timer_or_advance_confirmed_head(tmp_path
     assert store.claim_shared_head_invalidation("head-worker", 60) is None
 
 
-def test_base_recheck_supersedes_old_observation_without_extending_deadline(tmp_path: Path) -> None:
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+def test_base_recheck_supersedes_old_observation_without_extending_deadline(
+    tmp_path: Path, conclusion: str
+) -> None:
     store = make_store(tmp_path)
-    previous = claim_scheduled_recheck(store)
+    previous = claim_scheduled_recheck(store, conclusion)
     original_requested_at = previous.requested_at
-    assert store.enqueue_base_recheck(base_recheck_request(), 900, fingerprint="f" * 64)
+    proof = BASE_RECHECK_PROOF[conclusion]
+    assert store.enqueue_base_recheck(base_recheck_request(), 900, **proof)
     assert not store.is_current_claim(previous)
-    assert store.enqueue_base_recheck(base_recheck_request(), 900, fingerprint="f" * 64)
+    assert store.enqueue_base_recheck(base_recheck_request(), 900, **proof)
     claimed = store.claim("replacement", 60, "recovery", require_shared_head_ready=True)
     assert claimed is not None and claimed.reason == BASE_RECHECK_REASON
     assert claimed.requested_at == original_requested_at
@@ -1154,10 +1173,14 @@ def test_base_recheck_supersedes_old_observation_without_extending_deadline(tmp_
     assert store.claim_shared_head_invalidation("head-worker", 60) is None
 
 
-@pytest.mark.parametrize("unsafe", ["expired", "old", "reclaimed"])
-def test_base_refresh_cannot_disguise_an_unsafe_recheck(tmp_path: Path, unsafe: str) -> None:
+# Verifies XCO-016, XCO-018.
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+@pytest.mark.parametrize("unsafe", ["expired", "old", "reclaimed", "unconfirmed"])
+def test_base_refresh_cannot_disguise_an_unsafe_recheck(
+    tmp_path: Path, unsafe: str, conclusion: str
+) -> None:
     store = make_store(tmp_path)
-    previous = claim_scheduled_recheck(store)
+    previous = claim_scheduled_recheck(store, conclusion)
     with store.session() as session:
         row = session.get(EvaluationJob, previous.id)
         assert row is not None
@@ -1165,9 +1188,16 @@ def test_base_refresh_cannot_disguise_an_unsafe_recheck(tmp_path: Path, unsafe: 
             row.lease_until = utcnow() - timedelta(seconds=1)
         elif unsafe == "old":
             row.requested_at = utcnow() - timedelta(seconds=901)
-        else:
+        elif unsafe == "reclaimed":
             row.attempts = 2
-    assert not store.enqueue_base_recheck(base_recheck_request(), 900, fingerprint="f" * 64)
+        else:
+            # An older worker's completion carries no confirmation timestamp.
+            state = session.get(ReconciliationState, (17, "example/project", 41))
+            assert state is not None
+            state.confirmed_completed_at = None
+    assert not store.enqueue_base_recheck(
+        base_recheck_request(), 900, **BASE_RECHECK_PROOF[conclusion]
+    )
     assert store.claim_shared_head_invalidation("head-worker", 60) is not None
     with store.session() as session:
         row = session.get(EvaluationJob, previous.id)
@@ -1188,8 +1218,12 @@ def test_base_refresh_revokes_new_or_unconfirmed_heads(tmp_path: Path, changed_h
     assert invalidation is not None and invalidation.head_sha == request.head_sha_hint
 
 
-def test_base_refresh_preserves_stronger_queued_trigger(tmp_path: Path) -> None:
+# Verifies XCO-018.
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+def test_base_refresh_preserves_stronger_queued_trigger(tmp_path: Path, conclusion: str) -> None:
     store = make_store(tmp_path)
+    previous = claim_scheduled_recheck(store, conclusion)
+    assert store.complete(previous, "recovery-worker")
     store.accept_delivery(
         "dismissal",
         "pull_request_review",
@@ -1197,7 +1231,9 @@ def test_base_refresh_preserves_stronger_queued_trigger(tmp_path: Path) -> None:
             base_recheck_request(), reason="pull_request_review.dismissed", work_class="interactive"
         ),
     )
-    assert not store.enqueue_base_recheck(base_recheck_request(), 900)
+    assert not store.enqueue_base_recheck(
+        base_recheck_request(), 900, **BASE_RECHECK_PROOF[conclusion]
+    )
     invalidation = store.claim_shared_head_invalidation("head-worker", 60)
     assert invalidation is not None and invalidation.work_class == "interactive"
     with store.session() as session:
@@ -1228,6 +1264,60 @@ def test_base_refresh_without_matching_successful_audit_revokes(
     assert store.complete(previous, "recovery-worker")
     assert not store.enqueue_base_recheck(base_recheck_request(), 900, fingerprint=proof)
     assert store.claim_shared_head_invalidation("head-worker", 60) is not None
+
+
+# Verifies XCO-001, XCO-018.
+@pytest.mark.parametrize(
+    ("recorded", "proof"),
+    [
+        # A recorded failure that GitHub no longer shows proves nothing.
+        ("failure", {}),
+        ("failure", {"fingerprint": "f" * 64}),
+        # A visible failure can't stand in for a success's matching inputs.
+        ("success", {"failure_published": True}),
+        ("success", {"failure_published": True, "fingerprint": "e" * 64}),
+        ("neutral", {"failure_published": True, "fingerprint": "f" * 64}),
+        ("other_head", {"failure_published": True}),
+        ("unconfirmed", {"failure_published": True}),
+    ],
+)
+def test_base_refresh_revokes_a_result_its_proof_does_not_cover(
+    tmp_path: Path, recorded: str, proof: dict[str, Any]
+) -> None:
+    store = make_store(tmp_path)
+    previous = claim_scheduled_recheck(store, "failure")
+    assert store.complete(previous, "recovery-worker")
+    if recorded == "other_head":
+        store.record_audit("example/project", 41, "b" * 40, "failure", {})
+    elif recorded == "unconfirmed":
+        # An older worker's completion carries no confirmation timestamp.
+        with store.session() as session:
+            state = session.get(ReconciliationState, (17, "example/project", 41))
+            assert state is not None
+            state.confirmed_completed_at = None
+    else:
+        store.record_audit(
+            "example/project", 41, "a" * 40, recorded, {"base_evidence_fingerprint": "f" * 64}
+        )
+
+    assert not store.enqueue_base_recheck(base_recheck_request(), 900, **proof)
+    invalidation = store.claim_shared_head_invalidation("head-worker", 60)
+    assert invalidation is not None and invalidation.head_sha == "a" * 40
+    with store.session() as session:
+        row = session.scalar(select(EvaluationJob))
+        assert row is not None and row.reason == "push.repository_base"
+
+
+def test_base_recheck_failure_is_recorded_only_for_the_exact_head(tmp_path: Path) -> None:
+    store = make_store(tmp_path)
+    request = base_recheck_request()
+    assert not store.base_recheck_failure_recorded(request)
+    store.record_audit("example/project", 41, "a" * 40, "failure", {})
+    assert store.base_recheck_failure_recorded(request)
+    assert not store.base_recheck_failure_recorded(replace(request, head_sha_hint="b" * 40))
+    assert not store.base_recheck_failure_recorded(replace(request, pull_number=42))
+    store.record_audit("example/project", 41, "a" * 40, "success", {})
+    assert not store.base_recheck_failure_recorded(request)
 
 
 # Verifies XCO-016.

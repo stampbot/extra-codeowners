@@ -23,11 +23,13 @@ is covered by threat-model invariants XCO-001 and XCO-002.
    network and database adapters.
 4. Let missing, stale, truncated, or contradictory evidence block success
    ([XCO-001 and XCO-002](threat-model.md#invariants)).
-5. **XCO-017.** Keep a confirmed head's published result during a timer recheck,
-   or a base-branch recheck whose fresh inputs match its successful audit, and
-   write only a changed assessment. Other triggers,
-   new heads and uncertain evaluations block first
-   ([base-refresh decision](adrs/2026-11-12-keep-valid-results-on-base-refresh.md)).
+5. **XCO-017.** Keep a confirmed head's published result during a timer recheck
+   or an eligible base-branch recheck, and write only a changed assessment. A
+   base-branch recheck is eligible when fresh inputs match the head's
+   successful audit, or when GitHub still shows the failure its audit records.
+   Other triggers, new heads and uncertain evaluations block first (the
+   [base-refresh decision](adrs/2026-11-12-keep-valid-results-on-base-refresh.md)
+   and its [extension to failures](adrs/2026-12-09-keep-failing-results-on-base-refresh.md)).
 
 ## From event to decision
 
@@ -212,10 +214,20 @@ effective owners, changed paths and statuses, labels, head, base ref, applicable
 author identity and runtime policy options. It checks GitHub's CODEOWNERS
 diagnostics and revalidates the PR and branch after collection. A match queues
 `base_branch_recheck` bound to the current shared-head generation without
-resetting the check. Changed or unprovable inputs, new or unconfirmed heads,
-and stronger queued work still block first. The evaluation waits for discovery
-to finish and fetches fresh approval evidence. An unchanged assessment makes
-no Check Run write. Other authority events retain revoke-first fan-out.
+resetting the check.
+
+A confirmed head whose audit records a failure skips that comparison, because
+keeping a failure can't let anything merge. Fan-out reads the pull request
+and its check instead. If the pull request is still open on that head, and
+the App's latest check there is an evaluated failure and not an interim one,
+the head gets the same `base_branch_recheck` work.
+
+Changed or unprovable inputs, a failure GitHub no longer shows, a closed or
+moved pull request, new or unconfirmed heads, and stronger queued work still
+block first. The evaluation
+waits for discovery to finish and fetches fresh approval evidence. An
+unchanged assessment makes no Check Run write. Other authority events retain
+revoke-first fan-out.
 
 Repository routes are mutable names, so each job also records the
 installation's authority epoch at enqueue time. A repository rename, transfer,
@@ -262,9 +274,10 @@ pretending the App can update a repository it can no longer access.
 For each job, the worker first fetches the current revisions and moves the
 named check on that head to a blocking state: a new check starts `in_progress`,
 while an existing check receives an explicit `failure`. An eligible first
-`scheduled_recheck`, or a proven unchanged `base_branch_recheck`, skips that
+`scheduled_recheck` or `base_branch_recheck` skips that
 step and leaves the published result in place, as the
-[reconciler](#reconciler) section explains. It then confirms that it owns the
+[reconciler](#reconciler) and [authority ordering](#durable-authority-ordering)
+sections explain. It then confirms that it owns the
 newest database generation before collecting mutable reviews, labels,
 membership, and policy.
 
@@ -431,9 +444,11 @@ store that promotion leaves the authority fence pending.
 Base-push fan-out is the exception: a confirmed head's current result stays
 visible while the queued recheck fetches the new evidence. If a new policy or
 ownership requirement invalidates approval, that assessment publishes failure.
-This adds queue, discovery and evaluation time to the old-result window; it
-doesn't declare a base update harmless. A failed or reclaimed attempt blocks
-first, and authority deferrals now share the recheck retry limit because no
+If the update satisfies a failing pull request, it publishes success once
+discovery has finished.
+Keeping the result adds queue, discovery and evaluation time to the old-result
+window; it doesn't declare a base update harmless. A failed or reclaimed
+attempt blocks first, and authority deferrals share the recheck retry limit because no
 reset may be in flight. The limit is not a wall-clock convergence guarantee.
 GitHub's rate-limit delay still applies if promotion fails. A head discovered
 during fast revocation is queued in foreground priority, as is a new invalidation

@@ -21,13 +21,14 @@ old one.
 | 2026-11-05 | [Link bounded request traces to a reconciliation summary](2026-11-05-linked-reconciliation-traces.md) | Accepted |
 | 2026-11-05 | [Reuse authenticated, version-matched Debian sources](2026-11-05-reuse-authenticated-debian-sources.md) | Accepted |
 | 2026-11-11 | [Retry due installations without replaying healthy scans](2026-11-11-installation-retry-cadence.md) | Accepted |
-| 2026-11-12 | [Keep valid results while reassessing a base update](2026-11-12-keep-valid-results-on-base-refresh.md) | Accepted |
+| 2026-11-12 | [Keep valid results while reassessing a base update](2026-11-12-keep-valid-results-on-base-refresh.md) | Accepted; a later record revises the success-only limit |
 | 2026-11-12 | [Bound read-ahead and resume an active reconciliation sweep](2026-11-12-bound-active-reconciliation-sweeps.md) | Accepted |
 | 2026-11-12 | [Scope repository access grants to their repository](2026-11-12-scope-repository-team-grants.md) | Accepted |
 | 2026-11-23 | [Start a new major alpha line without publishing stable](2026-11-23-start-a-new-major-alpha-line.md) | Accepted |
 | 2026-11-25 | [Require a one-at-a-time merge queue for enforcement](2026-11-25-require-a-serial-merge-queue.md) | Accepted; later records revise the squash and queue-only requirements |
 | 2026-11-28 | [Verify candidates without choosing the merge method](2026-11-28-verify-candidates-without-choosing-merge-method.md) | Accepted; revises the squash requirement |
 | 2026-11-28 | [Allow a required PR-head check without a merge queue](2026-11-28-allow-required-pr-head-checks.md) | Accepted; revises the queue-only requirement |
+| 2026-12-09 | [Keep a failing result while reassessing a base update](2026-12-09-keep-failing-results-on-base-refresh.md) | Accepted; revises the success-only limit |
 
 These first five were written in October 2026 to record decisions already in
 effect. Their dates come from the commits and pull requests that made each

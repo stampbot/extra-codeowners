@@ -23,6 +23,7 @@ from extra_codeowners.dco import (
 )
 from extra_codeowners.github import (
     MAX_JSON_RESPONSE_DEPTH,
+    PENDING_CHECK_EXTERNAL_ID_PREFIX,
     GitHubAPIError,
     GitHubClient,
     GitHubError,
@@ -2746,6 +2747,52 @@ async def test_has_check_run_ignores_foreign_and_malformed_runs(private_key: str
 
     client = GitHubClient(1, private_key, transport=httpx.MockTransport(handler))
     assert await client.has_check_run(2, "example/project", "a" * 40, "check") is False
+    await client.close()
+
+
+# Verifies XCO-007, XCO-018.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("run", "published"),
+    [
+        ({"status": "completed", "conclusion": "failure"}, True),
+        ({"status": "completed", "conclusion": "success"}, False),
+        ({"status": "completed", "conclusion": "cancelled"}, False),
+        ({"status": "in_progress", "conclusion": None}, False),
+        ({"status": "in_progress", "conclusion": "failure"}, False),
+        # A reset placeholder is a completed failure that awaits evaluation.
+        (
+            {
+                "status": "completed",
+                "conclusion": "failure",
+                "external_id": PENDING_CHECK_EXTERNAL_ID_PREFIX + "example/project#3@" + "a" * 40,
+            },
+            False,
+        ),
+        ({"status": "completed", "conclusion": "failure", "external_id": None}, False),
+        ({"status": "completed", "conclusion": "failure", "app": {"id": 9}}, False),
+        (None, False),
+    ],
+)
+async def test_published_failure_requires_this_apps_evaluated_result(
+    private_key: str, run: dict[str, object] | None, published: bool
+) -> None:
+    existing = {
+        "id": 77,
+        "name": "check",
+        "app": {"id": 1},
+        "external_id": "example/project#3@" + "a" * 40,
+        **(run or {}),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(201, json=token_response())
+        assert request.method == "GET"
+        return httpx.Response(200, json={"check_runs": [] if run is None else [existing]})
+
+    client = GitHubClient(1, private_key, transport=httpx.MockTransport(handler))
+    assert await client.has_published_failure(2, "example/project", "a" * 40, "check") is published
     await client.close()
 
 
