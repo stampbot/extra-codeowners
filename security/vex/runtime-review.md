@@ -1,5 +1,162 @@
 # Runtime vulnerability review
 
+## Python 3.14.11 runtime: December 9, 2026 UTC
+
+The pinned base moves from Python 3.14.10 to 3.14.11. The earlier digest
+stopped passing the image gate because Debian had published fixes for High
+glibc and OpenSSL findings that its packages didn't contain. The new digest
+was built on December 8 and identifies itself as Debian 13.8. The Dockerfile
+still doesn't upgrade operating-system packages at build time.
+
+Both architectures install the same versions of the packages below. No other
+package changed, and no Debian copyright or notice file changed.
+
+| Package | 3.14.10 base | 3.14.11 base |
+| --- | --- | --- |
+| `apt`, `libapt-pkg7.0` | `3.0.3` | `3.0.4` |
+| `base-files` | `13.8+deb13u7` | `13.8+deb13u8` |
+| `libc6`, `libc-bin` | `2.41-12+deb13u4` | `2.41-12+deb13u6` |
+| `libssl3t64`, `openssl`, `openssl-provider-legacy` | `3.5.7-1~deb13u3` | `3.5.10-1~deb13u1` |
+| `libzstd1` | `1.5.7+dfsg-1` | `1.5.7+dfsg-1+deb13u1` |
+| `tzdata` | `2026e-0+deb13u1` | `2026f-0+deb13u1` |
+| `zlib1g` | `1:1.3.dfsg+really1.3.1-1+b1` | `1:1.3.dfsg+really1.3.1-1+deb13u1` |
+
+Eleven High findings blocked the old base, and none needs a Debian
+statement. Two were in glibc: CVE-2026-84243 and CVE-2026-136270. Nine were
+in OpenSSL: CVE-2026-84786, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692,
+CVE-2026-107493, CVE-2026-107494, CVE-2026-107496, CVE-2026-121482 and
+CVE-2026-124709. The scanner's Debian data gives the installed versions as
+their fixes, so it no longer reports them for the Debian packages. The nine
+OpenSSL findings keep their `not_affected` statements for the wheel-bundled
+copies.
+
+### Superseded packages in earlier layers
+
+The base image applies three of these updates in its own later layers. On
+both architectures its first layer still contains glibc `2.41-12+deb13u5`,
+OpenSSL `3.5.9-1~deb13u1` and libzstd `1.5.7+dfsg-1`. Its second layer
+upgrades OpenSSL, and its third upgrades glibc and libzstd.
+
+The later files replace the earlier ones in the merged filesystem, so a
+running container loads only the fixed libraries. The image gate, the
+inventories and every statement here describe that merged filesystem. A
+scanner that reads each layer separately would still report the superseded
+copies, and everyone who pulls the image receives them.
+
+The release's Debian source bundle covers installed packages only. It has no
+source for those three superseded versions, and this review doesn't close
+that gap. A rebuilt base whose first layer already has the fixes would.
+
+### Debian statements
+
+Every Debian package URL now names `distro=debian-13.8`, because Grype
+matches on the full version from the image's `os-release` file. Each of the
+30 Debian statements therefore carries a December 9 timestamp.
+
+Eighteen statements cover packages whose versions didn't change: PCRE2,
+SQLite, `perl-base` and gzip. Their status and package versions are the
+same. Each note keeps its earlier text and adds the recheck.
+
+Four reachability exclusions become `fixed`, because the packages they
+described are now patched:
+
+| Finding | Package | Fixed in | Installed |
+| --- | --- | --- | --- |
+| [CVE-2026-109518][dec-apt] | `apt`, `libapt-pkg7.0` | `3.0.4` | `3.0.4` |
+| [CVE-2026-85091][dec-zlib] | `zlib1g` | `1:1.3.dfsg+really1.3.1-1+deb13u1` | same |
+| [CVE-2026-19499][glibc-monetary] | `libc6`, `libc-bin` | `2.41-12+deb13u5` | `2.41-12+deb13u6` |
+| [CVE-2026-5435][glibc-resolver-debug] | `libc6`, `libc-bin` | `2.41-12+deb13u5` | `2.41-12+deb13u6` |
+
+Eight statements that were already `fixed` now name the newer glibc and
+OpenSSL packages. They cover CVE-2026-5450 and CVE-2026-5928 in glibc, and
+CVE-2026-54873, CVE-2026-63073, CVE-2026-72897, CVE-2026-75803,
+CVE-2026-84782 and CVE-2026-84784 in OpenSSL.
+
+Two sources support each of these twelve claims. The first is the Debian
+changelog of the installed source package, read from Debian Snapshot: apt
+`3.0.4`, glibc `2.41-12+deb13u6`, openssl `3.5.10-1~deb13u1` and zlib
+`1:1.3.dfsg+really1.3.1-1+deb13u1`. Each changelog names the fix. The second
+is the scanner's Debian data, built on 2026-12-09T06:24:53Z, which gives a
+fixed version no later than the installed one. The slim image removes
+package changelogs, so the image can't confirm a fix by itself.
+
+The [glibc caller record](glibc-format-callers.json) and the earlier APT and
+zlib reviews stay as history. No current claim depends on them.
+
+### The removed zlib statement
+
+The `not_affected` statement for CVE-2026-76844 is removed, not carried
+forward. It named the old `zlib1g` version, so it could no longer match.
+Debian's `+deb13u1` changelog records fixes for CVE-2026-27171 and
+CVE-2026-85091 but doesn't mention this finding, so there is no evidence for
+`fixed`. The scanner's December 9 data has no Debian 13 record for it and
+reports nothing against the new package, so there is no finding to assess
+either.
+
+If the scanner reports it again for this package as a fixable High or
+Critical finding, the gate stops the build and the finding needs a fresh
+review. A report with no Debian fix, or below High, shows only in the raw
+inventory. The service's use of zlib is the same as in the
+[November 10 review](#zlib-gzip-file-writers-november-10-2026-utc): the
+discovery cache calls `zlib.compress` and `decompressobj` on bounded
+in-memory bodies.
+
+### CPython
+
+[CVE-2026-119170][dec-fips] becomes `fixed` for `pkg:generic/python@3.14.11`.
+The scanner's NVD record limits the finding to 3.14.10. `Misc/NEWS` in the
+3.14.11 source archive lists the fix under gh-160923 and says only 3.14.10
+was affected. That archive matches the SHA-256 the base image records for
+its interpreter. The [FIPS probe](cpython-fips-2026-119170.json) describes
+the 3.14.10 interpreter and stays as history. This is an interpreter fix,
+not a FIPS compliance claim.
+
+The 29 statements for the wheel-bundled OpenSSL 3.5.9 and 4.0.3 copies are
+unchanged. The base update doesn't touch `uv.lock`, so both wheels and
+their native files are the same.
+
+### Source evidence
+
+The release collects the CPython source archive and reviewed notices from
+it, so the new archive needed the same review. Every indexed notice file is
+byte-identical to its 3.14.10 counterpart: Expat's `COPYING`, the HACL*
+sources, both libmpdec files and `Doc/license.rst`. Expat moves from 2.9.0
+to 2.11.0. The HACL* revision and libmpdec 2.5.1 are unchanged. The
+generated build configuration in both images selects the two BLAKE2 SIMD
+objects on amd64 and neither on arm64, as before.
+
+CPython 3.14.11 bundles pip 26.3. The wheel in each platform's base layer
+has the same SHA-256 as the copy in the CPython archive and the wheel PyPI
+publishes. `tools/release_sources.py` records these values beside the
+3.14.10 ones, which published releases still need.
+
+### Checks
+
+Both architectures were built from the new digest and scanned with Grype
+v0.118.0 and the December 9 database. The gate passed on both: no fixable
+High or Critical finding remains. The fixable findings left are Medium or
+lower, in CPython and in the `passwd` and `login.defs` packages.
+
+Each raw report still lists 183 package and CVE pairs. 57 are High, covering
+16 CVEs. The scanner's Debian data marks all 57 `wont-fix`, so the gate
+doesn't count them. They include CVE-2026-146837 and CVE-2026-146838 in
+glibc.
+
+The local builds took uv 0.13.4 from its PyPI wheel, because the review
+environment couldn't pull the build stage's image. CI builds the committed
+Dockerfile and compares its inventory with the two baselines this change
+updates. A script rewrote the statements from the reviewed findings;
+Vexcalibur wasn't used for this revision. The bind command sets the
+document's `tooling` field, which still names it.
+
+These statements describe the two published architectures of this base
+digest. They don't cover a rebuilt base, a later package update, or programs
+an operator adds to the container.
+
+[dec-apt]: https://security-tracker.debian.org/tracker/CVE-2026-109518
+[dec-zlib]: https://security-tracker.debian.org/tracker/CVE-2026-85091
+[dec-fips]: https://mail.python.org/archives/list/security-announce@python.org/thread/PXVTTOBPUMFJSSUXN6XCS7FC5DZOSZXK/
+
 ## Remaining November OpenSSL matches: November 27, 2026 UTC
 
 The [alpha.122 rescan][nov27-rescan] left five matches across the two
@@ -536,7 +693,7 @@ retry, and no new native-library entry point. Dependencies, package identities
 and TLS configuration are unchanged. All 26 `fixed` statements and their
 assessment dates remain unchanged; this source review adds no exclusion.
 
-## Current runtime: November 2, 2026
+## Python 3.14.10 runtime: November 2, 2026
 
 The pinned Python 3.14.10 base replaces 3.14.8. This is Python's
 [expedited security release](https://www.python.org/downloads/release/python-31410/)
@@ -572,7 +729,7 @@ It adds no retry for writes or streamed reads and no dependency, native-library
 or package change. All current `fixed` statements and their assessment dates
 remain unchanged.
 
-## Previous runtime: October 5, 2026
+## Python 3.14.8 runtime: October 5, 2026
 
 The Python 3.14.8 image included Debian's fixes for the nineteen findings
 previously marked `not_affected`. Those statements changed to `fixed`, with the

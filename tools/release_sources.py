@@ -19,9 +19,9 @@ import tarfile
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import IO, Protocol
+from typing import IO, NamedTuple, Protocol
 
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
 MAX_LEGACY_BUNDLE_BYTES = MAX_SOURCE_BYTES + 1024 * 1024
@@ -35,39 +35,109 @@ INCORPORATED_NOTICES_SCHEMA = 5
 IMAGE_MANIFEST_PATH = "image-manifest.json"
 _OCI_MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 _OCI_GZIP_LAYER = "application/vnd.oci.image.layer.v1.tar+gzip"
+# Every review below is keyed by the exact archive it covers. Keep an earlier
+# archive's entries as they are: the release rescan verifies published bundles
+# with this checkout, so changing or removing one makes that release's source
+# evidence unverifiable. A new archive gets its own entries, even where a file
+# is unchanged. The 3.14.11 comparison is recorded in the December 9, 2026
+# section of security/vex/runtime-review.md.
 _CPYTHON_31410 = ("3.14.10", "de414a57119abef52784d8993e341d53aed635fc2b05c2607d9f98a2c5b72032")
+_CPYTHON_31411 = ("3.14.11", "700b6544c39dab58dcde2d9358e77a3408995aa1bf9fa6eb51105432fe4e6335")
 _HACL_REVISION = "8ba599b2f6c9701b3dc961db895b0856a2210f76"
-_INCORPORATED_NOTICES = {
-    _CPYTHON_31410: "8a7329b25131f64b2bea284155f0824876b1af9f4a2f970e6335751d97dfa6dd"
-}
-
-# Both shipped layers contain the identical wheel, even though a later layer
-# hides it with a whiteout. The version and byte comparison are recorded at:
-# https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7093616573
-_PIP_LAYERS = {
-    "amd64": ("sha256:57257d6d8137dab325b25390b3711f8dd1a2a3a45fef1686d0177e058fc68403", 12412045),
-    "arm64": ("sha256:e232ddaa6e0a0a5a10b926f127d51b67808609aae0cc160e61ae61ed96373170", 12325172),
-}
-_PIP_VERSION = "26.2.2"
-_PIP_WHEEL_PATH = "usr/local/lib/python3.14/ensurepip/_bundled/pip-26.2.2-py3-none-any.whl"
-_PIP_WHEEL_SHA256 = "fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
-_PIP_SOURCE_PATH = "layer-sources/pip-26.2.2.tar.gz"
-_PIP_SOURCE_SHA256 = "3a8e5c800492787f33a4114ef54444546c340df428974ebba17e0fd47e11af2f"
-_PIP_SOURCE_SIZE = 1863336
-_PIP_SOURCE_URL = (
-    "https://files.pythonhosted.org/packages/fa/e8/"
-    "0842d757e483e895e670f655084cfe8b8c72580c6769a76b30b2789a0608/pip-26.2.2.tar.gz"
+# Doc/license.rst is byte-identical in the two archives.
+_INCORPORATED_NOTICES = dict.fromkeys(
+    (_CPYTHON_31410, _CPYTHON_31411),
+    "8a7329b25131f64b2bea284155f0824876b1af9f4a2f970e6335751d97dfa6dd",
 )
 
-# Bind the reviewed file paths and hashes to the exact upstream archive, not
-# just to a version string. The two-platform runtime evidence is in #18:
-# https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7069586882
-# https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7083094097
-_BUNDLED_NOTICES: dict[tuple[str, str], tuple[tuple[str, str, str, str], ...]] = {
-    _CPYTHON_31410: (
+
+class _PipLayerSource(NamedTuple):
+    """The pip wheel an earlier base-image layer ships, and its upstream source."""
+
+    version: str
+    wheel_sha256: str
+    source_sha256: str
+    source_size: int
+    source_url: str
+    # Architecture to the digest and size of each reviewed compressed layer that
+    # holds the wheel. A rebuilt base image for the same archive adds a pair.
+    layers: Mapping[str, tuple[tuple[str, int], ...]]
+
+    @property
+    def wheel_path(self) -> str:
+        return f"usr/local/lib/python3.14/ensurepip/_bundled/pip-{self.version}-py3-none-any.whl"
+
+    @property
+    def source_path(self) -> str:
+        return f"layer-sources/pip-{self.version}.tar.gz"
+
+
+# Each base image ships the wheel in one layer, even though a later layer hides
+# it with a whiteout. The 3.14.10 version and byte comparison are recorded at:
+# https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7093616573
+# For 3.14.11 the wheel in each platform's layer matches the copy in the CPython
+# archive and the wheel PyPI publishes for the same pip release. The December 9,
+# 2026 section of security/vex/runtime-review.md records that comparison.
+# The layer digests belong to one base image digest, not to the archive. When a
+# rebuilt base keeps the archive, add its layers; don't replace a published pair.
+_PIP_SOURCES = {
+    _CPYTHON_31410: _PipLayerSource(
+        version="26.2.2",
+        wheel_sha256="fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70",
+        source_sha256="3a8e5c800492787f33a4114ef54444546c340df428974ebba17e0fd47e11af2f",
+        source_size=1863336,
+        source_url=(
+            "https://files.pythonhosted.org/packages/fa/e8/"
+            "0842d757e483e895e670f655084cfe8b8c72580c6769a76b30b2789a0608/pip-26.2.2.tar.gz"
+        ),
+        layers={
+            "amd64": (
+                (
+                    "sha256:57257d6d8137dab325b25390b3711f8dd1a2a3a45fef1686d0177e058fc68403",
+                    12412045,
+                ),
+            ),
+            "arm64": (
+                (
+                    "sha256:e232ddaa6e0a0a5a10b926f127d51b67808609aae0cc160e61ae61ed96373170",
+                    12325172,
+                ),
+            ),
+        },
+    ),
+    _CPYTHON_31411: _PipLayerSource(
+        version="26.3",
+        wheel_sha256="f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+        source_sha256="6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c",
+        source_size=1934348,
+        source_url=(
+            "https://files.pythonhosted.org/packages/53/c7/"
+            "f8d9e2e0e7c1ed8a22a10eeb3b5bf7860bc07d8446c7a978a882c5c8214b/pip-26.3.tar.gz"
+        ),
+        layers={
+            "amd64": (
+                (
+                    "sha256:a5a6967a7392ae8d5500840a564c0e9d837dbb947b0ec6e5e3add1632168a609",
+                    18906212,
+                ),
+            ),
+            "arm64": (
+                (
+                    "sha256:30956b39d068587215e43a90b92adb68cf04a49aaa0e9a62fa3a6a32402e9444",
+                    18821346,
+                ),
+            ),
+        },
+    ),
+}
+
+
+def _notice_index(expat_version: str) -> tuple[tuple[str, str, str, str], ...]:
+    # CPython 3.14.11 updates Expat and leaves these four files byte-identical.
+    return (
         (
             "expat",
-            "2.9.0",
+            expat_version,
             "Modules/expat/COPYING",
             "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
         ),
@@ -89,51 +159,62 @@ _BUNDLED_NOTICES: dict[tuple[str, str], tuple[tuple[str, str, str, str], ...]] =
             "Modules/_decimal/libmpdec/mpdecimal.h",
             "ea0b9c6b296c13aed6ecaa50b463e39a9c1bdc059b84f50507fd8247b2e660f9",
         ),
-    ),
+    )
+
+
+# Bind the reviewed file paths and hashes to the exact upstream archive, not
+# just to a version string. The two-platform runtime evidence is in #18:
+# https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7069586882
+# https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7083094097
+_BUNDLED_NOTICES: dict[tuple[str, str], tuple[tuple[str, str, str, str], ...]] = {
+    _CPYTHON_31410: _notice_index("2.9.0"),
+    _CPYTHON_31411: _notice_index("2.11.0"),
 }
 
 # These paths are relative to the retained CPython archive root. Its build
 # templates and the generated configs for both alpha.100 images were checked:
 # https://github.com/stampbot/extra-codeowners/issues/18#issuecomment-7093155810
-_HACL_NOTICES = {
-    _CPYTHON_31410: {
-        "common": (
-            ("Hacl_Hash_MD5.c", "5b91ed0339074e2e546119833398e2cdb7190c33a59c405bf43b2417c789547d"),
-            (
-                "Hacl_Hash_SHA1.c",
-                "ce08721d491f3b8a9bd4cde6c27bfcc8fc01471512ccca4bd3c0b764cb551d29",
-            ),
-            (
-                "Hacl_Hash_SHA2.c",
-                "f8af382de7e29a73c726f9c70770498ddd99e2c4702489ed6e634f0b68597c95",
-            ),
-            (
-                "Hacl_Hash_Blake2b.c",
-                "6a492aa586f2d10b1b300ce8ce4c72c976ff7548fee667aded2253f99969ac87",
-            ),
-            (
-                "Hacl_Hash_Blake2s.c",
-                "f3204f3e60734d811b6630f879b69ce54eaf367f3fca5889c1026e7a1f3ee1e4",
-            ),
-            ("Hacl_HMAC.c", "142adb769ff02b8a5327f0eb837e1f9a797bdf9a1684d21acd749dbb5b2e5be2"),
-            (
-                "Hacl_Streaming_HMAC.c",
-                "29fcf948a3715e09cbbd434cebb6105f276236a6e4947d237b7bf06634bf2432",
-            ),
+# CPython 3.14.11 keeps the HACL* revision, file list and every hash below. The
+# generated configs of both 3.14.11 base images select the same SIMD objects:
+# two on amd64 and none on arm64.
+_HACL_FILES: Mapping[str, tuple[tuple[str, str], ...]] = {
+    "common": (
+        ("Hacl_Hash_MD5.c", "5b91ed0339074e2e546119833398e2cdb7190c33a59c405bf43b2417c789547d"),
+        (
+            "Hacl_Hash_SHA1.c",
+            "ce08721d491f3b8a9bd4cde6c27bfcc8fc01471512ccca4bd3c0b764cb551d29",
         ),
-        "amd64": (
-            (
-                "Hacl_Hash_Blake2b_Simd256.c",
-                "9eb22953ce60dde9dc970fec9dfce9d94235f4b7ccd8f0151cad4707dc835d1d",
-            ),
-            (
-                "Hacl_Hash_Blake2s_Simd128.c",
-                "c93746df2f219cbb1634ee6fb0ab1c4cbd381d1f36c637114c68346c9935326d",
-            ),
+        (
+            "Hacl_Hash_SHA2.c",
+            "f8af382de7e29a73c726f9c70770498ddd99e2c4702489ed6e634f0b68597c95",
         ),
-        "arm64": (),
-    },
+        (
+            "Hacl_Hash_Blake2b.c",
+            "6a492aa586f2d10b1b300ce8ce4c72c976ff7548fee667aded2253f99969ac87",
+        ),
+        (
+            "Hacl_Hash_Blake2s.c",
+            "f3204f3e60734d811b6630f879b69ce54eaf367f3fca5889c1026e7a1f3ee1e4",
+        ),
+        ("Hacl_HMAC.c", "142adb769ff02b8a5327f0eb837e1f9a797bdf9a1684d21acd749dbb5b2e5be2"),
+        (
+            "Hacl_Streaming_HMAC.c",
+            "29fcf948a3715e09cbbd434cebb6105f276236a6e4947d237b7bf06634bf2432",
+        ),
+    ),
+    "amd64": (
+        (
+            "Hacl_Hash_Blake2b_Simd256.c",
+            "9eb22953ce60dde9dc970fec9dfce9d94235f4b7ccd8f0151cad4707dc835d1d",
+        ),
+        (
+            "Hacl_Hash_Blake2s_Simd128.c",
+            "c93746df2f219cbb1634ee6fb0ab1c4cbd381d1f36c637114c68346c9935326d",
+        ),
+    ),
+    "arm64": (),
 }
+_HACL_NOTICES = {_CPYTHON_31410: _HACL_FILES, _CPYTHON_31411: _HACL_FILES}
 
 
 class SourceError(ValueError):
@@ -196,7 +277,16 @@ def _identity(inventory: bytes, architecture: str, platform_digest: str) -> tupl
     return version, checksum, url
 
 
-def _pip_layer(architecture: str, platform_digest: str, manifest: bytes) -> dict[str, object]:
+def _pip_review(version: str, checksum: str) -> _PipLayerSource:
+    pip = _PIP_SOURCES.get((version, checksum))
+    if pip is None:
+        raise SourceError("no pip layer review for this exact CPython source archive")
+    return pip
+
+
+def _pip_layer(
+    pip: _PipLayerSource, architecture: str, platform_digest: str, manifest: bytes
+) -> dict[str, object]:
     if (
         not 0 < len(manifest) <= MAX_IMAGE_MANIFEST_BYTES
         or "sha256:" + hashlib.sha256(manifest).hexdigest() != platform_digest
@@ -214,38 +304,53 @@ def _pip_layer(architecture: str, platform_digest: str, manifest: bytes) -> dict
         or any(not isinstance(layer, dict) for layer in layers)
     ):
         raise SourceError("expected one OCI image manifest with a bounded layer list")
-    digest, size = _PIP_LAYERS[architecture]
-    matches = [layer for layer in layers if layer.get("digest") == digest]
+    reviewed = dict(pip.layers.get(architecture, ()))
+    if not reviewed:
+        raise SourceError("no pip layer review for this CPython source and platform")
+    matches = [
+        layer
+        for layer in layers
+        if isinstance(layer.get("digest"), str) and layer["digest"] in reviewed
+    ]
+    # One image holds one base. Two reviewed layers in it would not be a base we reviewed.
     if (
         len(matches) != 1
         or matches[0].get("mediaType") != _OCI_GZIP_LAYER
         or type(matches[0].get("size")) is not int
-        or matches[0]["size"] != size
+        or matches[0]["size"] != reviewed[matches[0]["digest"]]
     ):
         raise SourceError("image no longer contains the reviewed pip layer for this architecture")
-    return {"digest": digest, "mediaType": _OCI_GZIP_LAYER, "size": size}
+    return {
+        "digest": matches[0]["digest"],
+        "mediaType": _OCI_GZIP_LAYER,
+        "size": matches[0]["size"],
+    }
 
 
 def _pip_record(
-    architecture: str, platform_digest: str, manifest: bytes, pip_source: bytes
+    pip: _PipLayerSource,
+    architecture: str,
+    platform_digest: str,
+    manifest: bytes,
+    pip_source: bytes,
 ) -> dict[str, object]:
-    layer = _pip_layer(architecture, platform_digest, manifest)
+    layer = _pip_layer(pip, architecture, platform_digest, manifest)
     if (
         not 0 < len(pip_source) <= MAX_LAYER_SOURCE_BYTES
-        or len(pip_source) != _PIP_SOURCE_SIZE
-        or hashlib.sha256(pip_source).hexdigest() != _PIP_SOURCE_SHA256
+        or len(pip_source) != pip.source_size
+        or hashlib.sha256(pip_source).hexdigest() != pip.source_sha256
     ):
         raise SourceError("pip source differs from the reviewed size or checksum")
     return {
         "component": "pip",
-        "version": _PIP_VERSION,
+        "version": pip.version,
         "layer": layer,
-        "wheel": {"path": _PIP_WHEEL_PATH, "sha256": _PIP_WHEEL_SHA256},
+        "wheel": {"path": pip.wheel_path, "sha256": pip.wheel_sha256},
         "source": {
-            "path": _PIP_SOURCE_PATH,
-            "size": _PIP_SOURCE_SIZE,
-            "sha256": _PIP_SOURCE_SHA256,
-            "url": _PIP_SOURCE_URL,
+            "path": pip.source_path,
+            "size": pip.source_size,
+            "sha256": pip.source_sha256,
+            "url": pip.source_url,
         },
     }
 
@@ -316,7 +421,11 @@ def _manifest(
         if layer_evidence is None:
             raise SourceError("source bundle omitted the OCI manifest or pip source archive")
         manifest["image_manifest"] = IMAGE_MANIFEST_PATH
-        manifest["layer_sources"] = [_pip_record(architecture, platform_digest, *layer_evidence)]
+        manifest["layer_sources"] = [
+            _pip_record(
+                _pip_review(version, checksum), architecture, platform_digest, *layer_evidence
+            )
+        ]
         manifest["scope"] = (
             "CPython and reviewed pip layer source; not the complete container source"
         )
@@ -344,14 +453,17 @@ def build_bundle(
         notice_schema=schema,
         layer_evidence=layer_evidence,
     )
-    version, _, _ = _identity(inventory, architecture, platform_digest)
+    version, checksum, _ = _identity(inventory, architecture, platform_digest)
     members = [
         ("manifest.json", (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()),
         (f"Python-{version}.tar.xz", source),
     ]
     if layer_evidence is not None:
         members.extend(
-            ((IMAGE_MANIFEST_PATH, layer_evidence[0]), (_PIP_SOURCE_PATH, layer_evidence[1]))
+            (
+                (IMAGE_MANIFEST_PATH, layer_evidence[0]),
+                (_pip_review(version, checksum).source_path, layer_evidence[1]),
+            )
         )
     output = io.BytesIO()
     with (
@@ -388,18 +500,22 @@ def verify_bundle(
     require_layer_sources: bool = False,
 ) -> dict[str, object]:
     """Check identity, manifest, and archive bytes without filesystem extraction."""
-    version, _, _ = _identity(inventory, architecture, platform_digest)
+    version, checksum, _ = _identity(inventory, architecture, platform_digest)
     if len(bundle) > MAX_BUNDLE_BYTES:
         raise SourceError("source bundle exceeds size limit")
     cpython_path = f"Python-{version}.tar.xz"
     expected_paths = {"manifest.json", cpython_path}
-    layer_paths = {IMAGE_MANIFEST_PATH, _PIP_SOURCE_PATH}
+    # The OCI manifest has one fixed path, so the reader always admits it. The pip
+    # path depends on the review, so an archive without one can only carry the
+    # older schemas; a pip member in its bundle is an unexpected member.
+    pip = _PIP_SOURCES.get((version, checksum))
     limits = {
         "manifest.json": 64 * 1024,
         cpython_path: MAX_SOURCE_BYTES,
         IMAGE_MANIFEST_PATH: MAX_IMAGE_MANIFEST_BYTES,
-        _PIP_SOURCE_PATH: MAX_LAYER_SOURCE_BYTES,
     }
+    if pip is not None:
+        limits[pip.source_path] = MAX_LAYER_SOURCE_BYTES
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(bundle), mode="rb") as compressed:
             uncompressed = _bounded_read(compressed, MAX_BUNDLE_BYTES)
@@ -446,9 +562,11 @@ def verify_bundle(
     if require_layer_sources and schema < LAYER_SOURCE_SCHEMA:
         raise SourceError("source manifest omitted the required layer sources")
     if schema >= LAYER_SOURCE_SCHEMA:
-        if set(files) != expected_paths | layer_paths:
+        if pip is None:
+            raise SourceError("no pip layer review for this exact CPython source archive")
+        if set(files) != expected_paths | {IMAGE_MANIFEST_PATH, pip.source_path}:
             raise SourceError("source bundle omitted the OCI manifest or pip source archive")
-        layer_evidence = (files[IMAGE_MANIFEST_PATH], files[_PIP_SOURCE_PATH])
+        layer_evidence = (files[IMAGE_MANIFEST_PATH], files[pip.source_path])
     else:
         if set(files) != expected_paths:
             raise SourceError("older source bundle schema contains unexpected layer evidence")
@@ -540,9 +658,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.image_manifest is not None:
                 with args.image_manifest.open("rb") as stream:
                     manifest = _bounded_read(stream, MAX_IMAGE_MANIFEST_BYTES)
-                _identity(inventory, args.architecture, args.platform_digest)
-                _pip_layer(args.architecture, args.platform_digest, manifest)
-                pip_source = _download(_PIP_SOURCE_URL, MAX_LAYER_SOURCE_BYTES, "pip")
+                version, checksum, _ = _identity(inventory, args.architecture, args.platform_digest)
+                pip = _pip_review(version, checksum)
+                _pip_layer(pip, args.architecture, args.platform_digest, manifest)
+                pip_source = _download(pip.source_url, MAX_LAYER_SOURCE_BYTES, "pip")
                 layer_evidence = (manifest, pip_source)
             source = fetch_source(
                 inventory, architecture=args.architecture, platform_digest=args.platform_digest

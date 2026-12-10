@@ -1,30 +1,60 @@
-"""The interpreter assessment is version-bound and excludes custom FIPS setups."""
+"""The interpreter claim follows the pinned CPython release and its source archive."""
 
 import json
+import re
 from pathlib import Path
+
+from tools import release_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_cpython_assessment_is_limited_to_the_reviewed_non_fips_service() -> None:
+def _pinned_cpython() -> str:
+    match = re.search(
+        r"^FROM python:(\d+\.\d+\.\d+)-slim-trixie@sha256:[0-9a-f]{64} AS python-base$",
+        (ROOT / "Dockerfile").read_text(),
+        flags=re.MULTILINE,
+    )
+    assert match is not None
+    return match.group(1)
+
+
+def test_cpython_fips_regression_is_recorded_as_fixed_in_the_pinned_release() -> None:
     document = json.loads((ROOT / "security/vex/runtime.openvex.json").read_text())
     claims = [s for s in document["statements"] if s["vulnerability"]["name"] == "CVE-2026-119170"]
     assert len(claims) == 1
     claim = claims[0]
-    assert claim["status"] == "not_affected"
-    assert claim["products"] == [
-        {"@id": "pkg:generic/python@3.14.10", "identifiers": {"purl": "pkg:generic/python@3.14.10"}}
-    ]
-    assert "unpatched" in claim["impact_statement"]
-    assert "FIPS-enabled deployments" in claim["impact_statement"]
-    assert "custom OpenSSL" in claim["impact_statement"]
-    assert "not a FIPS compliance claim" in claim["impact_statement"]
+    assert claim["status"] == "fixed"
+    assert "impact_statement" not in claim
+    assert "justification" not in claim
+    purl = f"pkg:generic/python@{_pinned_cpython()}"
+    assert claim["products"] == [{"@id": purl, "identifiers": {"purl": purl}}]
+    assert "only 3.14.10 was affected" in claim["status_notes"]
+    assert "gh-160923" in claim["status_notes"]
+    assert "not a reachability exclusion or a FIPS compliance claim" in claim["status_notes"]
+
+
+def test_pinned_cpython_release_has_reviewed_source_evidence() -> None:
+    # The release needs each review for the exact archive. The Dockerfile names
+    # only the version, so this catches a base update that skipped the review.
+    version = _pinned_cpython()
+    for reviews in (
+        release_sources._BUNDLED_NOTICES,
+        release_sources._HACL_NOTICES,
+        release_sources._INCORPORATED_NOTICES,
+        release_sources._PIP_SOURCES,
+    ):
+        assert version in {reviewed for reviewed, _ in reviews}
+
+
+def test_fips_probe_stays_as_evidence_for_the_superseded_interpreter_only() -> None:
     proof = json.loads((ROOT / "security/vex/cpython-fips-2026-119170.json").read_text())
-    assert proof["source_version"] == "3.14.10"
-    assert (
-        proof["source_sha256"] == "de414a57119abef52784d8993e341d53aed635fc2b05c2607d9f98a2c5b72032"
-    )
+    assert (proof["source_version"], proof["source_sha256"]) == release_sources._CPYTHON_31410
+    assert proof["base_image"].startswith("python:3.14.10-slim-trixie@sha256:")
     assert {p["architecture"] for p in proof["platforms"]} == {"amd64", "arm64"}
     assert all(
-        p["fips_mode"] == 0 and p["provider_modules"] == ["legacy.so"] for p in proof["platforms"]
+        p["python_version"] == "3.14.10"
+        and p["fips_mode"] == 0
+        and p["provider_modules"] == ["legacy.so"]
+        for p in proof["platforms"]
     )

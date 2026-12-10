@@ -82,15 +82,21 @@ reviewed assessments for exact Debian, Python and selected native package
 products. It is not a complete vulnerability assessment of every library inside
 those packages. Our
 [runtime review](security/vex/runtime-review.md) covers both image architectures.
-It records package fixes, including the earlier PCRE2 and OpenSSL findings.
-The Debian exclusions cover CVE-2026-109518 in APT's package-acquisition path,
-and CVE-2026-76844 and CVE-2026-85091 in zlib's gzip-file writer APIs.
-The shipped service doesn't invoke APT or expose its install API; its HTTP
-requests use HTTPX. APT remains installed and unpatched. This assessment does
-not cover an operator installing packages, custom code or plugins, or arbitrary
-execution after compromise. Debian claims name package versions, architectures
-and the Debian distribution. Native claims use the separately validated source
-identities described below.
+Every Debian and CPython statement now records a package fix. The Python
+3.14.11 base contains Debian's fixes for four findings that earlier statements
+excluded as unreachable: one in APT, two in glibc, and CVE-2026-85091 in zlib.
+The exclusion for the other zlib finding, CVE-2026-76844, is withdrawn.
+Debian's zlib update doesn't record a fix for it, and the scanner no longer
+reports it for this package. No Debian reachability exclusion remains; the
+`not_affected` statements left all concern wheel-bundled OpenSSL.
+
+A `fixed` statement says only that the named package version contains the fix
+for that finding. It says nothing about other findings in the package. These
+statements describe the image's final filesystem. The 3.14.11 base image
+still holds superseded glibc, OpenSSL and libzstd files in an earlier layer;
+the runtime review explains what that does and doesn't affect. Debian claims
+name package versions, architectures and the Debian distribution. Native
+claims use the separately validated source identities described below.
 
 Wheel-bundled OpenSSL and other C libraries have separate
 [native component catalogs](docs/reference/native-components.md) and rescan

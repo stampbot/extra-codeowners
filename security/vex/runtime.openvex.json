@@ -1,90 +1,62 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:05c2f761-497b-52b1-8b94-162c30e310d3",
+  "@id": "urn:uuid:2e79fa57-4650-5eec-bd64-a8f265aa83db",
   "author": "Extra CODEOWNERS maintainers",
-  "last_updated": "2026-12-04T09:53:52Z",
+  "last_updated": "2026-12-09T23:44:20Z",
   "role": "VEX document producer",
   "statements": [
     {
-      "impact_statement": "The shipped Extra CODEOWNERS service uses Python zlib.compress and decompressobj for bounded in-memory discovery-cache bodies, not the C gz* file-writer interface. CPython's zlib extensions on amd64 and arm64 import deflate/inflate and checksum APIs, with no gz* imports. A scan of all 778 ELF files in each published image found gz* imports only in dpkg-deb and libapt-pkg; application entrypoints, HTTP routes, healthchecks and migrations neither invoke those programs nor load the APT library. The vulnerable gzip-writer path is outside the reviewed service execution path. The Debian zlib1g package remains present and unpatched. This does not cover operator-run package management, custom FFI or plugins, arbitrary commands, or execution after compromise.",
-      "justification": "vulnerable_code_not_in_execute_path",
       "products": [
         {
-          "@id": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=zlib",
           "identifiers": {
-            "purl": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=zlib"
           }
         },
         {
-          "@id": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=zlib",
           "identifiers": {
-            "purl": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=zlib"
           }
         }
       ],
-      "status": "not_affected",
-      "status_notes": "Analysis detail: The shipped Extra CODEOWNERS service uses Python zlib.compress and decompressobj for bounded in-memory discovery-cache bodies, not the C gz* file-writer interface. CPython's zlib extensions on amd64 and arm64 import deflate/inflate and checksum APIs, with no gz* imports. A scan of all 778 ELF files in each published image found gz* imports only in dpkg-deb and libapt-pkg; application entrypoints, HTTP routes, healthchecks and migrations neither invoke those programs nor load the APT library. The vulnerable gzip-writer path is outside the reviewed service execution path. The Debian zlib1g package remains present and unpatched. This does not cover operator-run package management, custom FFI or plugins, arbitrary commands, or execution after compromise.\nSource: Extra CODEOWNERS native caller review (https://security-tracker.debian.org/tracker/CVE-2026-76844)\nOriginal Vexcalibur analysis state: not_affected",
-      "timestamp": "2026-11-10T06:52:41Z",
-      "vulnerability": {
-        "name": "CVE-2026-76844"
-      }
-    },
-    {
-      "impact_statement": "The shipped Extra CODEOWNERS service uses Python zlib.compress and decompressobj for bounded in-memory discovery-cache bodies, not the C gz* file-writer interface. CPython's zlib extensions on amd64 and arm64 import deflate/inflate and checksum APIs, with no gz* imports. A scan of all 778 ELF files in each published image found gz* imports only in dpkg-deb and libapt-pkg; application entrypoints, HTTP routes, healthchecks and migrations neither invoke those programs nor load the APT library. The vulnerable gzip-writer path is outside the reviewed service execution path. The Debian zlib1g package remains present and unpatched. This does not cover operator-run package management, custom FFI or plugins, arbitrary commands, or execution after compromise.",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "products": [
-        {
-          "@id": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=amd64&distro=debian-13.7",
-          "identifiers": {
-            "purl": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=amd64&distro=debian-13.7"
-          }
-        },
-        {
-          "@id": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=arm64&distro=debian-13.7",
-          "identifiers": {
-            "purl": "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=arm64&distro=debian-13.7"
-          }
-        }
-      ],
-      "status": "not_affected",
-      "status_notes": "Analysis detail: The shipped Extra CODEOWNERS service uses Python zlib.compress and decompressobj for bounded in-memory discovery-cache bodies, not the C gz* file-writer interface. CPython's zlib extensions on amd64 and arm64 import deflate/inflate and checksum APIs, with no gz* imports. A scan of all 778 ELF files in each published image found gz* imports only in dpkg-deb and libapt-pkg; application entrypoints, HTTP routes, healthchecks and migrations neither invoke those programs nor load the APT library. The vulnerable gzip-writer path is outside the reviewed service execution path. The Debian zlib1g package remains present and unpatched. This does not cover operator-run package management, custom FFI or plugins, arbitrary commands, or execution after compromise.\nSource: Extra CODEOWNERS native caller review (https://security-tracker.debian.org/tracker/CVE-2026-85091)\nOriginal Vexcalibur analysis state: not_affected",
-      "timestamp": "2026-11-10T06:52:41Z",
+      "status": "fixed",
+      "status_notes": "Debian fixed CVE-2026-85091 in trixie's zlib 1:1.3.dfsg+really1.3.1-1+deb13u1. Both pinned Python 3.14.11 base architectures install 1:1.3.dfsg+really1.3.1-1+deb13u1, identified as Debian 13.8. The changelog of the installed zlib source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-85091. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-85091"
       }
     },
     {
-      "impact_statement": "CVE-2026-109518 requires APT to acquire and install packages over attacker-controlled HTTP while following redirects and retrying downloads. The shipped Extra CODEOWNERS entrypoint, healthcheck, migrations and application routes run Python; they do not invoke APT, load its Python bindings or expose its package-acquisition API. GitHub requests use HTTPX, not APT. The vulnerable APT acquisition/install code is therefore outside the reviewed service execution path. The apt packages remain present and unpatched. This assessment does not cover operator-run package installation, custom code or plugins, or arbitrary execution after compromise.",
-      "justification": "vulnerable_code_not_in_execute_path",
       "products": [
         {
-          "@id": "pkg:deb/debian/apt@3.0.3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/apt@3.0.4?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/apt@3.0.3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/apt@3.0.4?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/apt@3.0.3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/apt@3.0.4?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/apt@3.0.3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/apt@3.0.4?arch=arm64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/libapt-pkg7.0@3.0.3?arch=amd64&distro=debian-13.7&upstream=apt",
+          "@id": "pkg:deb/debian/libapt-pkg7.0@3.0.4?arch=amd64&distro=debian-13.8&upstream=apt",
           "identifiers": {
-            "purl": "pkg:deb/debian/libapt-pkg7.0@3.0.3?arch=amd64&distro=debian-13.7&upstream=apt"
+            "purl": "pkg:deb/debian/libapt-pkg7.0@3.0.4?arch=amd64&distro=debian-13.8&upstream=apt"
           }
         },
         {
-          "@id": "pkg:deb/debian/libapt-pkg7.0@3.0.3?arch=arm64&distro=debian-13.7&upstream=apt",
+          "@id": "pkg:deb/debian/libapt-pkg7.0@3.0.4?arch=arm64&distro=debian-13.8&upstream=apt",
           "identifiers": {
-            "purl": "pkg:deb/debian/libapt-pkg7.0@3.0.3?arch=arm64&distro=debian-13.7&upstream=apt"
+            "purl": "pkg:deb/debian/libapt-pkg7.0@3.0.4?arch=arm64&distro=debian-13.8&upstream=apt"
           }
         }
       ],
-      "status": "not_affected",
-      "status_notes": "Debian identifies apt 3.0.3 as vulnerable and trixie's 3.0.4 as fixed. This is a runtime reachability assessment, not a package fix or component-absence claim. Source: https://security-tracker.debian.org/tracker/CVE-2026-109518. Reviewed Python entrypoint/CLI, ASGI routes, GitHub HTTPX client, migration commands and Dockerfile; no APT invocation or adapter is used. The runtime binding records the reviewed code, dependency lock and Docker inputs. Raw scan findings and the empty scanner ignore list are retained.",
-      "timestamp": "2026-11-05T07:30:00Z",
+      "status": "fixed",
+      "status_notes": "Debian fixed CVE-2026-109518 in trixie's apt 3.0.4. Both pinned Python 3.14.11 base architectures install 3.0.4, identified as Debian 13.8. The changelog of the installed apt source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-109518. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-109518"
       }
@@ -92,21 +64,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2"
           }
         },
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Debian marks CVE-2026-103111 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-103111. This is a package fix, not a reachability exclusion.",
-      "timestamp": "2026-11-02T14:30:53Z",
+      "status_notes": "Debian marks CVE-2026-103111 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-103111. This is a package fix, not a reachability exclusion.\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-103111"
       }
@@ -114,21 +86,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.7&upstream=sqlite3",
+          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8&upstream=sqlite3",
           "identifiers": {
-            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.7&upstream=sqlite3"
+            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8&upstream=sqlite3"
           }
         },
         {
-          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.7&upstream=sqlite3",
+          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8&upstream=sqlite3",
           "identifiers": {
-            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.7&upstream=sqlite3"
+            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8&upstream=sqlite3"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.46.1-7+deb13u2 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-11822)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.46.1-7+deb13u2",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 3.46.1-7+deb13u2 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-11822)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.46.1-7+deb13u2\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-11822"
       }
@@ -136,21 +108,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.7&upstream=sqlite3",
+          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8&upstream=sqlite3",
           "identifiers": {
-            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.7&upstream=sqlite3"
+            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13.8&upstream=sqlite3"
           }
         },
         {
-          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.7&upstream=sqlite3",
+          "@id": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8&upstream=sqlite3",
           "identifiers": {
-            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.7&upstream=sqlite3"
+            "purl": "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=arm64&distro=debian-13.8&upstream=sqlite3"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.46.1-7+deb13u2 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-11824)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.46.1-7+deb13u2",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 3.46.1-7+deb13u2 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-11824)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.46.1-7+deb13u2\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-11824"
       }
@@ -158,21 +130,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-12087)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-12087)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-12087"
       }
@@ -180,21 +152,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-13221)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-13221)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-13221"
       }
@@ -202,21 +174,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 1.13-1+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-41992)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 1.13-1+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 1.13-1+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-41992)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 1.13-1+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-41992"
       }
@@ -224,21 +196,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-42496)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-42496)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-42496"
       }
@@ -246,21 +218,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-42497)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-42497)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-42497"
       }
@@ -268,21 +240,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-48959)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-48959)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-48959"
       }
@@ -290,21 +262,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-48961)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-48961)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-48961"
       }
@@ -312,21 +284,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-48962)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-48962)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-48962"
       }
@@ -334,33 +306,33 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 2.41-12+deb13u4 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-5450)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 2.41-12+deb13u4",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-5450 in trixie's glibc 2.41-12+deb13u4. Both pinned Python 3.14.11 base architectures install 2.41-12+deb13u6, identified as Debian 13.8. The changelog of the installed glibc source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-5450. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-5450"
       }
@@ -368,45 +340,45 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.5.7-1~deb13u3 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-54873)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.5.7-1~deb13u3",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-54873 in trixie's openssl 3.5.7-1~deb13u3. Both pinned Python 3.14.11 base architectures install 3.5.10-1~deb13u1, identified as Debian 13.8. The changelog of the installed openssl source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-54873. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-54873"
       }
@@ -414,21 +386,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-57432)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-57432)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-57432"
       }
@@ -436,21 +408,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-57433)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-57433)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-57433"
       }
@@ -458,33 +430,33 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 2.41-12+deb13u4 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-5928)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 2.41-12+deb13u4",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-5928 in trixie's glibc 2.41-12+deb13u4. Both pinned Python 3.14.11 base architectures install 2.41-12+deb13u6, identified as Debian 13.8. The changelog of the installed glibc source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-5928. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-5928"
       }
@@ -492,45 +464,45 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.5.7-1~deb13u3 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-63073)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.5.7-1~deb13u3",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-63073 in trixie's openssl 3.5.7-1~deb13u2. Both pinned Python 3.14.11 base architectures install 3.5.10-1~deb13u1, identified as Debian 13.8. The changelog of the installed openssl source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-63073. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-63073"
       }
@@ -538,21 +510,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-7017)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-7017)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-7017"
       }
@@ -560,45 +532,45 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.5.7-1~deb13u3 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-72897)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.5.7-1~deb13u3",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-72897 in trixie's openssl 3.5.7-1~deb13u3. Both pinned Python 3.14.11 base architectures install 3.5.10-1~deb13u1, identified as Debian 13.8. The changelog of the installed openssl source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-72897. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-72897"
       }
@@ -606,45 +578,45 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.5.7-1~deb13u3 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-75803)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.5.7-1~deb13u3",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-75803 in trixie's openssl 3.5.7-1~deb13u2. Both pinned Python 3.14.11 base architectures install 3.5.10-1~deb13u1, identified as Debian 13.8. The changelog of the installed openssl source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-75803. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-75803"
       }
@@ -652,21 +624,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13.8&upstream=perl"
           }
         },
         {
-          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl",
+          "@id": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl",
           "identifiers": {
-            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.7&upstream=perl"
+            "purl": "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=arm64&distro=debian-13.8&upstream=perl"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-8376)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Analysis detail: Debian identifies 5.40.1-6+deb13u1 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-8376)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 5.40.1-6+deb13u1\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-8376"
       }
@@ -674,45 +646,45 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.5.7-1~deb13u3 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-84782)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.5.7-1~deb13u3",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-84782 in trixie's openssl 3.5.7-1~deb13u3. Both pinned Python 3.14.11 base architectures install 3.5.10-1~deb13u1, identified as Debian 13.8. The changelog of the installed openssl source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-84782. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-84782"
       }
@@ -720,45 +692,45 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl",
+          "@id": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=openssl"
+            "purl": "pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8&upstream=openssl"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13.8"
           }
         },
         {
-          "@id": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7",
+          "@id": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8",
           "identifiers": {
-            "purl": "pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=arm64&distro=debian-13.7"
+            "purl": "pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=arm64&distro=debian-13.8"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Analysis detail: Debian identifies 3.5.7-1~deb13u3 as including the fix for this vulnerability. The package version was observed in the pinned Python 3.14.8 base image.\nSource: Debian Security Tracker (https://security-tracker.debian.org/tracker/CVE-2026-84784)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 3.5.7-1~deb13u3",
-      "timestamp": "2026-10-05T01:00:00Z",
+      "status_notes": "Debian fixed CVE-2026-84784 in trixie's openssl 3.5.7-1~deb13u3. Both pinned Python 3.14.11 base architectures install 3.5.10-1~deb13u1, identified as Debian 13.8. The changelog of the installed openssl source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-84784. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-84784"
       }
@@ -766,21 +738,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2"
           }
         },
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Debian marks CVE-2026-86145 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-86145. This is a package fix, not a reachability exclusion.",
-      "timestamp": "2026-11-02T14:30:53Z",
+      "status_notes": "Debian marks CVE-2026-86145 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-86145. This is a package fix, not a reachability exclusion.\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-86145"
       }
@@ -788,21 +760,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2"
           }
         },
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Debian marks CVE-2026-89157 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-89157. This is a package fix, not a reachability exclusion.",
-      "timestamp": "2026-11-02T14:30:53Z",
+      "status_notes": "Debian marks CVE-2026-89157 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-89157. This is a package fix, not a reachability exclusion.\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-89157"
       }
@@ -810,21 +782,21 @@
     {
       "products": [
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13.8&upstream=pcre2"
           }
         },
         {
-          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2",
+          "@id": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2",
           "identifiers": {
-            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.7&upstream=pcre2"
+            "purl": "pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=arm64&distro=debian-13.8&upstream=pcre2"
           }
         }
       ],
       "status": "fixed",
-      "status_notes": "Debian marks CVE-2026-89161 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-89161. This is a package fix, not a reachability exclusion.",
-      "timestamp": "2026-11-02T14:30:53Z",
+      "status_notes": "Debian marks CVE-2026-89161 fixed in trixie's pcre2 10.46-1~deb13u3. That package version and Debian 13.7 identity were inspected in both pinned Python 3.14.10 base architectures. Source: https://security-tracker.debian.org/tracker/CVE-2026-89161. This is a package fix, not a reachability exclusion.\nRechecked 2026-12-09: both pinned Python 3.14.11 base architectures still install this package version, now identified as Debian 13.8.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-89161"
       }
@@ -862,90 +834,85 @@
       }
     },
     {
-      "impact_statement": "The regression affects hashlib's enforcement of OpenSSL FIPS restrictions. The reviewed default amd64 and arm64 service images run CPython 3.14.10 with OpenSSL FIPS mode disabled; native probes report get_fips_mode() == 0 and only the legacy provider module is installed. The service does not enable FIPS mode or rely on hashlib's FIPS restriction as an authorization control. The required FIPS execution condition is absent in this reviewed scope. CPython remains present and unpatched. This is not a FIPS compliance claim and does not cover custom OpenSSL providers/configuration, FIPS-enabled deployments, other builds, operator commands, plugins or execution after compromise.",
       "products": [
         {
-          "@id": "pkg:generic/python@3.14.10",
+          "@id": "pkg:generic/python@3.14.11",
           "identifiers": {
-            "purl": "pkg:generic/python@3.14.10"
+            "purl": "pkg:generic/python@3.14.11"
           }
         }
       ],
-      "status": "not_affected",
-      "status_notes": "Analysis detail: The regression affects hashlib's enforcement of OpenSSL FIPS restrictions. The reviewed default amd64 and arm64 service images run CPython 3.14.10 with OpenSSL FIPS mode disabled; native probes report get_fips_mode() == 0 and only the legacy provider module is installed. The service does not enable FIPS mode or rely on hashlib's FIPS restriction as an authorization control. The required FIPS execution condition is absent in this reviewed scope. CPython remains present and unpatched. This is not a FIPS compliance claim and does not cover custom OpenSSL providers/configuration, FIPS-enabled deployments, other builds, operator commands, plugins or execution after compromise.\nSource: CPython FIPS advisory and two-platform default-image review (https://mail.python.org/archives/list/security-announce@python.org/thread/PXVTTOBPUMFJSSUXN6XCS7FC5DZOSZXK/)\nOriginal Vexcalibur analysis state: not_affected\nSource record modified: 2026-11-12T14:46:15Z",
-      "timestamp": "2026-11-12T14:46:15Z",
+      "status": "fixed",
+      "status_notes": "CPython 3.14.11 fixes CVE-2026-119170. The release notes in the 3.14.11 source archive identified by both platform images record the hashlib fix under gh-160923 and state that only 3.14.10 was affected. Both pinned base architectures run CPython 3.14.11. Reference: https://mail.python.org/archives/list/security-announce@python.org/thread/PXVTTOBPUMFJSSUXN6XCS7FC5DZOSZXK/. This is an interpreter fix, not a reachability exclusion or a FIPS compliance claim.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-119170"
       }
     },
     {
-      "impact_statement": "The affected glibc monetary formatter is called by strfmon, strfmon_l and their compatibility variants, not by ordinary numeric printf. No inspected ELF on either platform imports those functions. CPython locale.currency formats in Python, and the service exposes no arbitrary native call interface. The alpha.99 caller and source review covers the shipped Linux amd64 and arm64 service only. The affected glibc packages remain installed and unpatched at 2.41-12+deb13u4. Other builds, operator-run commands, custom native extensions, and execution after compromise are outside the assessment.",
-      "justification": "vulnerable_code_not_in_execute_path",
       "products": [
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         }
       ],
-      "status": "not_affected",
-      "status_notes": "Analysis detail: The affected glibc monetary formatter is called by strfmon, strfmon_l and their compatibility variants, not by ordinary numeric printf. No inspected ELF on either platform imports those functions. CPython locale.currency formats in Python, and the service exposes no arbitrary native call interface. The alpha.99 caller and source review covers the shipped Linux amd64 and arm64 service only. The affected glibc packages remain installed and unpatched at 2.41-12+deb13u4. Other builds, operator-run commands, custom native extensions, and execution after compromise are outside the assessment.\nSource: Extra CODEOWNERS runtime caller review (https://security-tracker.debian.org/tracker/CVE-2026-19499)\nOriginal Vexcalibur analysis state: not_affected\nSource record modified: 2026-11-22T17:42:28Z",
-      "timestamp": "2026-11-22T17:42:28Z",
+      "status": "fixed",
+      "status_notes": "Debian fixed CVE-2026-19499 in trixie's glibc 2.41-12+deb13u5. Both pinned Python 3.14.11 base architectures install 2.41-12+deb13u6, identified as Debian 13.8. The changelog of the installed glibc source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-19499. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-19499"
       }
     },
     {
-      "impact_statement": "The affected glibc DNS record printers are called by the deprecated resolver debug printing path, not ordinary DNS lookups. Neither platform imports the printers or the forwarding entry points. The service and its libpq fallback bindings do not dynamically resolve those printing symbols. The alpha.99 caller and source review covers the shipped Linux amd64 and arm64 service only. The affected glibc packages remain installed and unpatched at 2.41-12+deb13u4. Other builds, operator-run commands, custom native extensions, and execution after compromise are outside the assessment.",
-      "justification": "vulnerable_code_not_in_execute_path",
       "products": [
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8&upstream=glibc"
           }
         },
         {
-          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc",
+          "@id": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc",
           "identifiers": {
-            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=arm64&distro=debian-13.7&upstream=glibc"
+            "purl": "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=arm64&distro=debian-13.8&upstream=glibc"
           }
         }
       ],
-      "status": "not_affected",
-      "status_notes": "Analysis detail: The affected glibc DNS record printers are called by the deprecated resolver debug printing path, not ordinary DNS lookups. Neither platform imports the printers or the forwarding entry points. The service and its libpq fallback bindings do not dynamically resolve those printing symbols. The alpha.99 caller and source review covers the shipped Linux amd64 and arm64 service only. The affected glibc packages remain installed and unpatched at 2.41-12+deb13u4. Other builds, operator-run commands, custom native extensions, and execution after compromise are outside the assessment.\nSource: Extra CODEOWNERS runtime caller review (https://security-tracker.debian.org/tracker/CVE-2026-5435)\nOriginal Vexcalibur analysis state: not_affected\nSource record modified: 2026-11-22T17:42:28Z",
-      "timestamp": "2026-11-22T17:42:28Z",
+      "status": "fixed",
+      "status_notes": "Debian fixed CVE-2026-5435 in trixie's glibc 2.41-12+deb13u5. Both pinned Python 3.14.11 base architectures install 2.41-12+deb13u6, identified as Debian 13.8. The changelog of the installed glibc source package records the fix, and the scanner's Debian data built on 2026-12-09 gives the same fixed version. Reference: https://security-tracker.debian.org/tracker/CVE-2026-5435. This is a package fix, not a reachability exclusion.",
+      "timestamp": "2026-12-09T23:36:40Z",
       "vulnerability": {
         "name": "CVE-2026-5435"
       }
@@ -1433,13 +1400,13 @@
       }
     }
   ],
-  "timestamp": "2026-12-04T09:53:52Z",
+  "timestamp": "2026-12-09T23:44:20Z",
   "tooling": "Vexcalibur + Extra CODEOWNERS runtime binding",
-  "version": 69,
+  "version": 70,
   "x_extra_codeowners_runtime": {
     "files": {
       ".dockerignore": "3f9dc9d3a79fe3085f25de88403b5563ad5c7fa7010bef94c5e55f24bd3cf691",
-      "Dockerfile": "0e59525f8b6b1bb4233fae234e1771d43dbf1a948f200ebe475acbf9bfd5df18",
+      "Dockerfile": "dc2a7dd4445bd6c7e4eb57e199632e65ecca481e8d04916aed6598b2f504cfd6",
       "extra_codeowners/__init__.py": "5a4f12bd5b73c25c50c916d09b036d7406f4b73856bf5c825029a62f9ce4cd14",
       "extra_codeowners/__main__.py": "17c8dada6cb577c2d515f0bc17d350d75a84a16dd6af463e70a39aae6b86cc45",
       "extra_codeowners/alembic/__init__.py": "6a353dfe5bb2d4cfbfe8ad90cca5655d2b3134f0810ba2a1eb24136853787dac",
@@ -1513,7 +1480,7 @@
       "tools/source_recipes/wheel-supplement-protobuf-7.35.1.json": "5b407c288cf74e090f4934113f9bb6f7907a37d6ccbb228321bedb0612b03c8f",
       "uv.lock": "f8a9a125ba46d5275da8300e3f640e5767df2f451f7601a26e4be17c81e3f70e"
     },
-    "review": "Reviewed the ordinary PR worker change against all existing runtime VEX statements. It retains selected validated Git tree entries in Python dictionaries for one commit and reuses the same bounded GitHub JSON and raw-content readers. It adds no package, native call, command execution, compression, resolver debug or locale formatting path, FIPS/hash operation, or change to signing, TLS, database transport or build inputs. The fixed component versions and the not-affected caller boundaries are unchanged.",
+    "review": "Reviewed the Python 3.14.11 slim-trixie base (index sha256:4f5e968fa5626f4e8cd05b669f930d985d25643c98017d71e4a013f42c5debe0) on amd64 and arm64. The base identifies itself as Debian 13.8 and updates apt, base-files, glibc, OpenSSL, libzstd, tzdata and zlib; uv.lock, the application and the wheel-bundled OpenSSL copies are unchanged. Every Debian statement now names debian-13.8. The APT, zlib CVE-2026-85091 and two glibc formatting exclusions become fixed because the Debian Snapshot changelogs of the installed source packages and the scanner Debian data built on 2026-12-09 both record the fixes; the eight earlier glibc and OpenSSL fixed statements name the newer packages on the same evidence; eighteen statements for unchanged package versions were rechecked. The CVE-2026-76844 exclusion is removed: its package version is gone, the new zlib changelog does not record a fix, and the scanner reports no finding to assess. CVE-2026-119170 becomes fixed for CPython 3.14.11, whose source archive matches the base image checksum and records the fix. The 29 wheel-bundled OpenSSL statements keep their contents and dates. The Grype v0.118.0 gate passed on both locally built architectures with these statements.",
     "schema_version": 1
   }
 }

@@ -8,9 +8,10 @@ and digest; this page does not copy values that Renovate would have to keep in
 sync.
 
 The readable tag tells reviewers which Python and Debian line they are looking
-at. The digest fixes the bytes used by the build. Renovate updates both through
-an ordinary pull request, so a base-image refresh gets the same tests and
-review as an application change.
+at. The digest fixes the bytes used by the build. Renovate proposes both
+through an ordinary pull request, so a base-image refresh gets the same tests
+as an application change. It also needs the reviews described under
+[updates and rollback](#updates-and-rollback).
 
 The [decision record](adrs/2026-08-17-debian-slim-runtime.md)
 covers the alternatives, including the Alpine image this replaced.
@@ -87,8 +88,22 @@ mutable `latest` contract.
 ## Updates and rollback
 
 A dependency update changes `uv.lock`. A base update changes the readable
-Docker tag and digest in the Dockerfile. Neither update needs a hand-maintained
-package inventory or a companion version file.
+Docker tag and digest in the Dockerfile. Neither update needs a companion
+version file, because the release tools read versions from the image.
+
+A base update still needs review. The
+[component baselines](../reference/recipient-notices.md#third-party-inventory-baseline)
+record each Debian package version, so the container jobs fail until a
+maintainer reviews the changed packages. The
+[vulnerability statements](https://github.com/stampbot/extra-codeowners/blob/main/SECURITY.md#vulnerability-statements)
+are bound to a hash of the Dockerfile, so CI also fails until a maintainer
+rebinds them. Their package URLs name package versions and the Debian point
+release, but only the release workflow rejects a URL that no longer matches.
+
+A new CPython source archive also needs reviewed notice and pip evidence in
+`tools/release_sources.py`, which the release checks against the archive's
+checksum. Maintainers follow
+[update the Python base](../maintainers/index.md#update-the-python-base).
 
 Before deploying an update, record the platform digest selected from the
 multi-platform image and read the matching

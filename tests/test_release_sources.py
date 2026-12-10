@@ -22,6 +22,10 @@ from tools import release_sources as sources
 DIGEST = "sha256:" + "a" * 64
 SOURCE = b"opaque upstream source archive"
 SOURCE_NAME = "Python-3.14.7.tar.xz"
+PIP_VERSION = "1.2.3"
+PIP_SOURCE_PATH = f"layer-sources/pip-{PIP_VERSION}.tar.gz"
+PIP_SOURCE_URL = "https://files.example.invalid/fixture/pip.tar.gz"
+OTHER_ARCHIVE = ("3.14.6", "9" * 64)
 
 
 class _PlatformArgs(TypedDict):
@@ -398,9 +402,30 @@ def layer_case(monkeypatch: pytest.MonkeyPatch) -> tuple[bytes, str, bytes, byte
     ).encode()
     child_digest = "sha256:" + hashlib.sha256(child).hexdigest()
     pip_source = b"fictional pip source distribution"
-    monkeypatch.setattr(sources, "_PIP_SOURCE_SHA256", hashlib.sha256(pip_source).hexdigest())
-    monkeypatch.setattr(sources, "_PIP_SOURCE_SIZE", len(pip_source))
-    monkeypatch.setattr(sources, "_PIP_LAYERS", {"amd64": (layer_digest, 12345)})
+    other_source = b"fictional pip source for another archive"
+    monkeypatch.setattr(
+        sources,
+        "_PIP_SOURCES",
+        {
+            # Another archive's review comes first, so taking "the" review fails.
+            OTHER_ARCHIVE: sources._PipLayerSource(
+                version="4.5.6",
+                wheel_sha256="1" * 64,
+                source_sha256=hashlib.sha256(other_source).hexdigest(),
+                source_size=len(other_source),
+                source_url="https://files.example.invalid/other/pip.tar.gz",
+                layers={"amd64": (("sha256:" + "d" * 64, 54321),)},
+            ),
+            source_key: sources._PipLayerSource(
+                version=PIP_VERSION,
+                wheel_sha256="e" * 64,
+                source_sha256=hashlib.sha256(pip_source).hexdigest(),
+                source_size=len(pip_source),
+                source_url=PIP_SOURCE_URL,
+                layers={"amd64": ((layer_digest, 12345),)},
+            ),
+        },
+    )
     monkeypatch.setattr(
         sources,
         "_BUNDLED_NOTICES",
@@ -432,7 +457,14 @@ def test_layer_sources_round_trip_and_are_required_only_for_new_releases(
     )
     assert manifest["schema_version"] == 5
     assert manifest["image_manifest"] == "image-manifest.json"
-    assert manifest["layer_sources"] == [sources._pip_record("amd64", digest, child, pip_source)]
+    pip = sources._pip_review("3.14.7", hashlib.sha256(SOURCE).hexdigest())
+    assert manifest["layer_sources"] == [
+        sources._pip_record(pip, "amd64", digest, child, pip_source)
+    ]
+    assert manifest["layer_sources"][0]["wheel"] == {
+        "path": f"usr/local/lib/python3.14/ensurepip/_bundled/pip-{PIP_VERSION}-py3-none-any.whl",
+        "sha256": "e" * 64,
+    }
     notices = manifest["bundled_notices"]
     assert isinstance(notices, list)
     assert notices[-1] == {
@@ -469,7 +501,7 @@ def test_layer_sources_round_trip_and_are_required_only_for_new_releases(
     with tarfile.open(fileobj=io.BytesIO(bundle), mode="r:gz") as tar:
         for name, expected in [
             ("image-manifest.json", child),
-            (sources._PIP_SOURCE_PATH, pip_source),
+            (PIP_SOURCE_PATH, pip_source),
         ]:
             member = tar.extractfile(name)
             assert member is not None and member.read() == expected
@@ -504,7 +536,7 @@ def test_layer_sources_round_trip_and_are_required_only_for_new_releases(
         )
 
 
-@pytest.mark.parametrize("member", ["image-manifest.json", sources._PIP_SOURCE_PATH])
+@pytest.mark.parametrize("member", ["image-manifest.json", PIP_SOURCE_PATH])
 def test_layer_verification_rejects_altered_retained_bytes(
     layer_case: tuple[bytes, str, bytes, bytes], member: str
 ) -> None:
@@ -551,3 +583,250 @@ def test_layer_identity_drift_fails_even_with_a_matching_child_digest(
             platform_digest=forged_digest,
             layer_evidence=(forged, pip_source),
         )
+
+
+def test_layer_sources_need_a_pip_review_for_the_exact_archive_and_platform(
+    layer_case: tuple[bytes, str, bytes, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inventory, digest, child, pip_source = layer_case
+    bundle = sources.build_bundle(
+        inventory,
+        SOURCE,
+        architecture="amd64",
+        platform_digest=digest,
+        layer_evidence=(child, pip_source),
+    )
+    source_key = ("3.14.7", hashlib.sha256(SOURCE).hexdigest())
+    reviewed = dict(sources._PIP_SOURCES)
+    pip = reviewed[source_key]
+
+    # A review of another archive, even of the same CPython version, does not carry over.
+    monkeypatch.setattr(
+        sources, "_PIP_SOURCES", {("3.14.7", "f" * 64): pip, OTHER_ARCHIVE: reviewed[OTHER_ARCHIVE]}
+    )
+    with pytest.raises(
+        sources.SourceError, match="no pip layer review for this exact CPython source archive"
+    ):
+        sources.build_bundle(
+            inventory,
+            SOURCE,
+            architecture="amd64",
+            platform_digest=digest,
+            layer_evidence=(child, pip_source),
+        )
+    # Without a review, the verifier has no pip path to admit from the bundle.
+    with pytest.raises(sources.SourceError, match="unexpected, duplicate, or non-regular"):
+        sources.verify_bundle(inventory, bundle, architecture="amd64", platform_digest=digest)
+
+    monkeypatch.setattr(
+        sources, "_PIP_SOURCES", {**reviewed, source_key: pip._replace(layers={"arm64": ()})}
+    )
+    with pytest.raises(sources.SourceError, match="no pip layer review for this CPython source"):
+        sources.verify_bundle(inventory, bundle, architecture="amd64", platform_digest=digest)
+
+
+def test_layer_sources_reject_another_archives_pip_evidence(
+    layer_case: tuple[bytes, str, bytes, bytes],
+) -> None:
+    inventory, digest, child, _ = layer_case
+    other = sources._PIP_SOURCES[OTHER_ARCHIVE]
+    other_source = b"fictional pip source for another archive"
+    assert hashlib.sha256(other_source).hexdigest() == other.source_sha256
+
+    # The other archive's reviewed source is not this archive's source.
+    with pytest.raises(sources.SourceError, match="pip source differs"):
+        sources.build_bundle(
+            inventory,
+            SOURCE,
+            architecture="amd64",
+            platform_digest=digest,
+            layer_evidence=(child, other_source),
+        )
+    # Nor does its reviewed layer stand in for this archive's layer.
+    with pytest.raises(sources.SourceError, match="no longer contains the reviewed pip layer"):
+        sources._pip_layer(other, "amd64", digest, child)
+
+
+def test_rebuilt_base_adds_a_reviewed_layer_without_replacing_the_published_one(
+    layer_case: tuple[bytes, str, bytes, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inventory, digest, child, pip_source = layer_case
+    published = sources.build_bundle(
+        inventory,
+        SOURCE,
+        architecture="amd64",
+        platform_digest=digest,
+        layer_evidence=(child, pip_source),
+    )
+    source_key = ("3.14.7", hashlib.sha256(SOURCE).hexdigest())
+    pip = sources._PIP_SOURCES[source_key]
+    rebuilt_layer = "sha256:" + "7" * 64
+    monkeypatch.setitem(
+        sources._PIP_SOURCES,
+        source_key,
+        pip._replace(layers={"amd64": (*pip.layers["amd64"], (rebuilt_layer, 23456))}),
+    )
+
+    def manifest(*layers: tuple[object, int]) -> tuple[bytes, str]:
+        document = json.dumps(
+            {
+                "schemaVersion": 2,
+                "mediaType": sources._OCI_MANIFEST,
+                "layers": [
+                    {"digest": layer, "size": size, "mediaType": sources._OCI_GZIP_LAYER}
+                    for layer, size in layers
+                ],
+            }
+        ).encode()
+        return document, "sha256:" + hashlib.sha256(document).hexdigest()
+
+    # The release published from the first base digest still verifies.
+    verified = sources.verify_bundle(
+        inventory, published, architecture="amd64", platform_digest=digest
+    )
+    first_layer = {"digest": "sha256:" + "c" * 64, "mediaType": sources._OCI_GZIP_LAYER}
+    assert verified["layer_sources"] == [
+        sources._pip_record(pip, "amd64", digest, child, pip_source)
+        | {"layer": first_layer | {"size": 12345}}
+    ]
+
+    rebuilt, rebuilt_digest = manifest((rebuilt_layer, 23456))
+    rebuilt_inventory = inventory.replace(digest.encode(), rebuilt_digest.encode())
+    bundle = sources.build_bundle(
+        rebuilt_inventory,
+        SOURCE,
+        architecture="amd64",
+        platform_digest=rebuilt_digest,
+        layer_evidence=(rebuilt, pip_source),
+    )
+    verified = sources.verify_bundle(
+        rebuilt_inventory, bundle, architecture="amd64", platform_digest=rebuilt_digest
+    )
+    assert verified["layer_sources"] == [
+        sources._pip_record(pip, "amd64", digest, child, pip_source)
+        | {"layer": first_layer | {"digest": rebuilt_layer, "size": 23456}}
+    ]
+
+    # A size reviewed for one layer does not vouch for the other, and an image
+    # holding both reviewed layers is not a base anyone reviewed.
+    for layers in (
+        ((rebuilt_layer, 12345),),
+        (("sha256:" + "c" * 64, 12345), (rebuilt_layer, 23456)),
+        (({"not": "a digest"}, 23456),),
+    ):
+        forged, forged_digest = manifest(*layers)
+        with pytest.raises(sources.SourceError, match="no longer contains the reviewed pip layer"):
+            sources._pip_layer(sources._PIP_SOURCES[source_key], "amd64", forged_digest, forged)
+
+
+def test_each_archive_keeps_its_own_pip_source_path(
+    layer_case: tuple[bytes, str, bytes, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inventory, digest, child, pip_source = layer_case
+    bundle = sources.build_bundle(
+        inventory,
+        SOURCE,
+        architecture="amd64",
+        platform_digest=digest,
+        layer_evidence=(child, pip_source),
+    )
+    # The same bytes under another release's name are an unexpected member.
+    monkeypatch.setattr(
+        sources,
+        "_PIP_SOURCES",
+        {key: pip._replace(version="9.9.9") for key, pip in sources._PIP_SOURCES.items()},
+    )
+    with pytest.raises(sources.SourceError, match="unexpected, duplicate, or non-regular"):
+        sources.verify_bundle(inventory, bundle, architecture="amd64", platform_digest=digest)
+
+
+def test_cli_fetch_downloads_the_pip_source_reviewed_for_the_archive(
+    layer_case: tuple[bytes, str, bytes, bytes],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inventory, digest, child, pip_source = layer_case
+    (tmp_path / "inventory.json").write_bytes(inventory)
+    (tmp_path / "image-manifest.json").write_bytes(child)
+    arguments = [
+        "--inventory",
+        str(tmp_path / "inventory.json"),
+        "--architecture",
+        "amd64",
+        "--platform-digest",
+        digest,
+        "--bundle",
+        str(tmp_path / "source.tar.gz"),
+        "--require-bundled-notices",
+        "--require-layer-sources",
+    ]
+    requested: list[str] = []
+
+    def download(url: str, limit: int, label: str) -> bytes:
+        requested.append(url)
+        return pip_source
+
+    monkeypatch.setattr(sources, "_download", download)
+    monkeypatch.setattr(sources, "fetch_source", lambda *args, **kwargs: SOURCE)
+    fetch = ["fetch", *arguments, "--image-manifest", str(tmp_path / "image-manifest.json")]
+    assert sources.main(fetch) == 0
+    assert requested == [PIP_SOURCE_URL]
+    assert sources.main(["verify", *arguments]) == 0
+    with tarfile.open(tmp_path / "source.tar.gz") as archive:
+        assert PIP_SOURCE_PATH in archive.getnames()
+
+    # An archive nobody reviewed stops before any download.
+    requested.clear()
+    monkeypatch.setattr(sources, "_PIP_SOURCES", {})
+    (tmp_path / "source.tar.gz").unlink()
+    assert sources.main(fetch) == 1
+    assert requested == []
+    assert not (tmp_path / "source.tar.gz").exists()
+
+
+def _evidence_digest(archive: tuple[str, str]) -> str:
+    pip = sources._PIP_SOURCES[archive]
+    evidence = [
+        sources._BUNDLED_NOTICES[archive],
+        sources._HACL_NOTICES[archive],
+        sources._INCORPORATED_NOTICES[archive],
+        [*pip, pip.wheel_path, pip.source_path],
+    ]
+    return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
+
+
+def test_reviewed_archives_carry_the_complete_current_evidence() -> None:
+    """A published release stays verifiable after the base image moves on."""
+    archives = {sources._CPYTHON_31410, sources._CPYTHON_31411}
+    for reviews in (
+        sources._BUNDLED_NOTICES,
+        sources._HACL_NOTICES,
+        sources._INCORPORATED_NOTICES,
+        sources._PIP_SOURCES,
+    ):
+        assert set(reviews) == archives
+    for archive in archives:
+        assert set(sources._HACL_NOTICES[archive]) == {"common", "amd64", "arm64"}
+        pip = sources._PIP_SOURCES[archive]
+        assert set(pip.layers) == {"amd64", "arm64"}
+        assert all(len(layers) >= 1 for layers in pip.layers.values())
+        assert pip.source_url.endswith(f"/pip-{pip.version}.tar.gz")
+        assert 0 < pip.source_size <= sources.MAX_LAYER_SOURCE_BYTES
+    expat = {
+        archive: [version for name, version, _, _ in notices if name == "expat"]
+        for archive, notices in sources._BUNDLED_NOTICES.items()
+    }
+    assert expat == {sources._CPYTHON_31410: ["2.9.0"], sources._CPYTHON_31411: ["2.11.0"]}
+    assert sources._PIP_SOURCES[sources._CPYTHON_31410].version == "26.2.2"
+    assert sources._PIP_SOURCES[sources._CPYTHON_31411].version == "26.3"
+
+
+def test_published_evidence_does_not_change_when_a_shared_value_is_edited() -> None:
+    # Several archives share notice hashes. Editing one for a new archive would
+    # change what published bundles must contain, and the rescan would reject
+    # them. Give the new archive its own entry, and add its digest here. Adding
+    # a reviewed layer for a rebuilt base is the one edit that updates a digest.
+    assert {archive: _evidence_digest(archive) for archive in sources._PIP_SOURCES} == {
+        sources._CPYTHON_31410: "27d4ae525f315814d0ea1fa1cf6cc1a2aac3a6f85cd5a3f0276a0c4213ea35da",
+        sources._CPYTHON_31411: "1a948d37853a3c56c88e22964f8beac354bb6f4fb5899fe7ae5906d790a1951b",
+    }
