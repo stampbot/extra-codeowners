@@ -13,18 +13,18 @@ from tools.release_vex import ReleaseVexError, validate_release_vex
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "security/vex/runtime.openvex.json"
 PACKAGES = (
-    ("apt", "apt", "3.0.3"),
-    ("libapt-pkg7.0", "apt", "3.0.3"),
+    ("apt", "apt", "3.0.4"),
+    ("libapt-pkg7.0", "apt", "3.0.4"),
     ("gzip", "gzip", "1.13-1+deb13u1"),
-    ("libc-bin", "glibc", "2.41-12+deb13u4"),
-    ("libc6", "glibc", "2.41-12+deb13u4"),
+    ("libc-bin", "glibc", "2.41-12+deb13u6"),
+    ("libc6", "glibc", "2.41-12+deb13u6"),
     ("libpcre2-8-0", "pcre2", "10.46-1~deb13u3"),
     ("libsqlite3-0", "sqlite3", "3.46.1-7+deb13u2"),
-    ("libssl3t64", "openssl", "3.5.7-1~deb13u3"),
-    ("openssl", "openssl", "3.5.7-1~deb13u3"),
-    ("openssl-provider-legacy", "openssl", "3.5.7-1~deb13u3"),
+    ("libssl3t64", "openssl", "3.5.10-1~deb13u1"),
+    ("openssl", "openssl", "3.5.10-1~deb13u1"),
+    ("openssl-provider-legacy", "openssl", "3.5.10-1~deb13u1"),
     ("perl-base", "perl", "5.40.1-6+deb13u1"),
-    ("zlib1g", "zlib", "1:1.3.dfsg+really1.3.1-1+b1"),
+    ("zlib1g", "zlib", "1:1.3.dfsg+really1.3.1-1+deb13u1"),
 )
 
 
@@ -83,7 +83,7 @@ def inventories(tmp_path: Path) -> list[Path]:
             "image": {
                 "architecture": architecture,
                 "distro": "debian-13",
-                "distro_full": "debian-13.7",
+                "distro_full": "debian-13.8",
                 "os_release_path": "usr/lib/os-release",
                 "os_release_sha256": "c" * 64,
                 "os_release_size": 286,
@@ -102,8 +102,8 @@ def inventories(tmp_path: Path) -> list[Path]:
             },
             "python": _native_python(architecture),
             "cpython": {
-                "version": "3.14.10",
-                "source_url": "https://www.python.org/ftp/python/3.14.10/Python-3.14.10.tar.xz",
+                "version": "3.14.11",
+                "source_url": "https://www.python.org/ftp/python/3.14.11/Python-3.14.11.tar.xz",
                 "source_sha256": "d" * 64,
             },
         }
@@ -133,37 +133,78 @@ def test_runtime_claims_require_review_after_a_package_update(
         validate_release_vex(SOURCE, inventories, lock=ROOT / "uv.lock")
 
 
-def test_review_records_glibc_caller_evidence_and_existing_openssl_fixes() -> None:
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        ("distro_full", "does not match exactly one released Debian package"),
+        ("cpython", "unsupported VEX product package URL: pkg:generic/python@"),
+    ],
+)
+def test_runtime_claims_require_review_after_the_base_identity_changes(
+    inventories: list[Path], field: str, expected: str
+) -> None:
+    for path in inventories:
+        inventory = json.loads(path.read_text(encoding="utf-8"))
+        if field == "cpython":
+            inventory["cpython"]["version"] = "3.14.12"
+            inventory["cpython"]["source_url"] = (
+                "https://www.python.org/ftp/python/3.14.12/Python-3.14.12.tar.xz"
+            )
+        else:
+            inventory["image"]["distro_full"] = "debian-13.9"
+        path.write_text(json.dumps(inventory), encoding="utf-8")
+
+    with pytest.raises(ReleaseVexError, match=expected):
+        validate_release_vex(SOURCE, inventories, lock=ROOT / "uv.lock")
+
+
+def test_review_records_debian_fixes_and_keeps_historical_caller_evidence() -> None:
     document = json.loads(SOURCE.read_text(encoding="utf-8"))
     statements = document["statements"]
     identities = [(s["vulnerability"]["name"], p["@id"]) for s in statements for p in s["products"]]
     assert len(identities) == len(set(identities))
     # One CVE can be fixed in Debian while still present in a bundled library.
     debian = [s for s in statements if all(p["@id"].startswith("pkg:deb/") for p in s["products"])]
-    assert Counter(statement["status"] for statement in debian) == {
-        "fixed": 26,
-        "not_affected": 5,
-    }
+    # The Python 3.14.11 base carries Debian's fix for every Debian finding
+    # this document assesses, so no reachability exclusion remains for one.
+    assert Counter(statement["status"] for statement in debian) == {"fixed": 30}
     by_cve = {statement["vulnerability"]["name"]: statement for statement in debian}
-    assert len(by_cve) == len(debian) == 31
+    assert len(by_cve) == len(debian) == 30
+    for statement in debian:
+        assert "impact_statement" not in statement
+        assert "justification" not in statement
+        assert all("distro=debian-13.8" in p["@id"] for p in statement["products"])
+        assert all(p["identifiers"] == {"purl": p["@id"]} for p in statement["products"])
+        cve = statement["vulnerability"]["name"]
+        assert f"security-tracker.debian.org/tracker/{cve}" in statement["status_notes"]
+    # Debian's zlib update does not record a fix for this CVE and the scanner no
+    # longer reports it for trixie, so there is neither a fix nor a finding to assess.
+    assert "CVE-2026-76844" not in {s["vulnerability"]["name"] for s in statements}
     pcre2 = by_cve["CVE-2026-103111"]
-    assert pcre2["status"] == "fixed"
-    assert "impact_statement" not in pcre2
     assert {product["identifiers"]["purl"] for product in pcre2["products"]} == {
         f"pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch={architecture}"
-        "&distro=debian-13.7&upstream=pcre2"
+        "&distro=debian-13.8&upstream=pcre2"
         for architecture in ("amd64", "arm64")
     }
-    assert "security-tracker.debian.org/tracker/CVE-2026-103111" in pcre2["status_notes"]
+    assert "Rechecked" in pcre2["status_notes"]
     glibc = by_cve["CVE-2026-5450"]
-    assert glibc["status"] == "fixed"
     assert len(glibc["products"]) == 4
-    for cve in ("CVE-2026-19499", "CVE-2026-5435"):
-        scoped = by_cve[cve]
-        assert scoped["status"] == "not_affected"
-        assert scoped["justification"] == "vulnerable_code_not_in_execute_path"
-        assert scoped["products"] == glibc["products"]
-        assert "installed and unpatched" in scoped["impact_statement"]
+    assert all("@2.41-12%2Bdeb13u6?" in product["@id"] for product in glibc["products"])
+    for cve, fixed_in in (
+        ("CVE-2026-5450", "2.41-12+deb13u4"),
+        ("CVE-2026-5928", "2.41-12+deb13u4"),
+        ("CVE-2026-19499", "2.41-12+deb13u5"),
+        ("CVE-2026-5435", "2.41-12+deb13u5"),
+    ):
+        assert by_cve[cve]["products"] == glibc["products"]
+        assert f"trixie's glibc {fixed_in}." in by_cve[cve]["status_notes"]
+        assert "not a reachability exclusion" in by_cve[cve]["status_notes"]
+    zlib = by_cve["CVE-2026-85091"]
+    assert {product["@id"] for product in zlib["products"]} == {
+        "pkg:deb/debian/zlib1g@1:1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1"
+        f"?arch={architecture}&distro=debian-13.8&upstream=zlib"
+        for architecture in ("amd64", "arm64")
+    }
     # Retain the historical caller evidence without treating it as a claim
     # about the updated runtime. Its glibc package now contains the fixes.
     evidence = json.loads(
@@ -182,31 +223,41 @@ def test_review_records_glibc_caller_evidence_and_existing_openssl_fixes() -> No
             == count
         )
         assert sum(len(file["format_forwarders_by_call_offset"]) for file in files) == 3
-    for cve in ("CVE-2026-63073", "CVE-2026-75803"):
-        assert by_cve[cve]["status"] == "fixed"
+    formats = json.loads(
+        (ROOT / "security/vex/glibc-format-callers.json").read_text(encoding="utf-8")
+    )
+    assert formats["debian_source"]["version"] == "2.41-12+deb13u4"
+    for cve in (
+        "CVE-2026-54873",
+        "CVE-2026-63073",
+        "CVE-2026-72897",
+        "CVE-2026-75803",
+        "CVE-2026-84782",
+        "CVE-2026-84784",
+    ):
         assert len(by_cve[cve]["products"]) == 6
+        assert all("@3.5.10-1~deb13u1?" in p["@id"] for p in by_cve[cve]["products"])
     assert "runtime.openvex.json" in (ROOT / ".github/actions/scan-image/action.yml").read_text(
         encoding="utf-8"
     )
 
 
-def test_apt_claim_is_version_bound_and_excludes_manual_package_installation() -> None:
+def test_apt_claim_records_the_package_fix_instead_of_a_reachability_exclusion() -> None:
     document = json.loads(SOURCE.read_text(encoding="utf-8"))
     statement = next(
         item
         for item in document["statements"]
         if item["vulnerability"]["name"] == "CVE-2026-109518"
     )
-    assert statement["status"] == "not_affected"
-    assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+    assert statement["status"] == "fixed"
+    assert "justification" not in statement
+    assert "impact_statement" not in statement
     assert {product["identifiers"]["purl"] for product in statement["products"]} == {
-        f"pkg:deb/debian/{package}@3.0.3?arch={architecture}&distro=debian-13.7{upstream}"
+        f"pkg:deb/debian/{package}@3.0.4?arch={architecture}&distro=debian-13.8{upstream}"
         for package, upstream in (("apt", ""), ("libapt-pkg7.0", "&upstream=apt"))
         for architecture in ("amd64", "arm64")
     }
-    assert "remain present and unpatched" in statement["impact_statement"]
-    assert "operator-run package installation" in statement["impact_statement"]
-    assert "custom code or plugins" in statement["impact_statement"]
+    assert "trixie's apt 3.0.4." in statement["status_notes"]
     assert (
         "https://security-tracker.debian.org/tracker/CVE-2026-109518" in statement["status_notes"]
     )

@@ -40,8 +40,8 @@ inventories without this field remain verifiable; successful verification of
 an old release does not mean it delivered source.
 
 Starting with schema version 2, `manifest.json` lists selected
-`bundled_notices` with a path and SHA-256 inside the source archive. For
-CPython 3.14.10, version 2 indexes Expat, libmpdec, and the HACL* SHA-3 notice.
+`bundled_notices` with a path and SHA-256 inside the source archive. Version 2
+indexes Expat, libmpdec, and the HACL* SHA-3 notice.
 
 Version 3 also indexes the notices for HACL* MD5, SHA-1, SHA-2, BLAKE2, and
 HMAC. The amd64 manifest includes the two BLAKE2 SIMD files selected by that
@@ -58,10 +58,25 @@ The release workflow requires the current index for the reviewed archive.
 Older, signed schema versions 1 through 4 remain verifiable with their
 original contents.
 
+The collector keeps a reviewed index for each CPython archive, identified by
+version and SHA-256:
+
+| CPython | Bundled Expat | Bundled libmpdec |
+| --- | --- | --- |
+| 3.14.10 | 2.9.0 | 2.5.1 |
+| 3.14.11 | 2.11.0 | 2.5.1 |
+
+The indexed notice files have the same SHA-256 values in both archives, and
+the same paths below each archive's top directory. A release stops at
+collection when the base image names an archive without a reviewed index. The
+index for an earlier archive stays in the collector, because the release
+rescan verifies published bundles with the current code.
+
 ### pip in an earlier image layer
 
 Schema versions 4 and 5 also include `image-manifest.json` and
-`layer-sources/pip-26.2.2.tar.gz`. An earlier layer ships pip before a later
+`layer-sources/pip-<version>.tar.gz`, where the version is the pip release
+bundled with that CPython archive. An earlier layer ships pip before a later
 layer removes it from the final filesystem. Both layers still ship with the
 image, so the source bundle includes pip even though the final filesystem
 inventory doesn't list it.
@@ -70,8 +85,21 @@ The verifier hashes the raw OCI manifest and compares it to the released
 platform digest. It then requires the reviewed pip layer for that platform.
 The bundle's `layer_sources` entry records the wheel path and hash checked
 inside that layer, plus the pip source archive's path and hash. The retained
-archive contains pip's license texts and its vendored sources. This evidence
-covers pip, not every file from an earlier layer.
+archive contains pip's license texts and its vendored sources.
+
+| CPython | pip in the earlier layer |
+| --- | --- |
+| 3.14.10 | 26.2.2 |
+| 3.14.11 | 26.3 |
+
+The reviewed layer digests belong to one base image digest. A rebuilt base
+with the same CPython archive needs its own reviewed layers.
+
+This evidence covers pip, not every file from an earlier layer. The Python
+3.14.11 base image is an example: its first layer holds glibc
+`2.41-12+deb13u5`, OpenSSL `3.5.9-1~deb13u1` and libzstd `1.5.7+dfsg-1`,
+which later layers replace. The [Debian source bundle](#debian-contents-and-identity)
+covers the installed versions, not those superseded ones.
 
 ## Verify a CPython source bundle
 

@@ -21,6 +21,11 @@ class in an ad hoc pull request.
 2. For a container update, review both the readable version and its immutable
    digest. For a GitHub Action, keep the full commit SHA and version comment
    together. The workflow-security check rejects an unpinned Action.
+
+    If the update changes the Python base in the `Dockerfile`, its checks
+    can't pass without reviewed evidence. Follow
+    [update the Python base](../maintainers/index.md#update-the-python-base)
+    in your own pull request.
 3. Let Renovate own its branch. Don't amend its commit or push a fix to the
    branch: Renovate can overwrite an amendment and stops updating a branch when
    someone pushes a new commit.

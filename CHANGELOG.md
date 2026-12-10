@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ## [Unreleased]
 
+### Security
+
+- Update the container to the Python 3.14.11 base image, which identifies
+  itself as Debian 13.8. The 1.0.0 image has glibc and OpenSSL packages with
+  High findings that Debian has since fixed; the next release has the fixed
+  packages. The base also fixes the APT and glibc findings and one zlib
+  finding, CVE-2026-85091, that the project had assessed as unreachable, and
+  Python 3.14.11 fixes CVE-2026-119170. The statement for the other zlib
+  finding, CVE-2026-76844, is withdrawn. An earlier layer of the base image
+  still holds the superseded glibc, OpenSSL and libzstd files. The
+  [runtime review](security/vex/runtime-review.md#python-31411-runtime-december-9-2026-utc)
+  explains both and lists the package versions.
+
 ## [1.0.0] - 2026-11-28
 
 This is the first stable release of the self-hosted GitHub App. The changes

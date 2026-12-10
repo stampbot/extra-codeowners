@@ -141,8 +141,12 @@ The native jobs also download the CPython source archive identified by the
 image's version and SHA-256. Each platform gets a signed, attested
 [source bundle](../reference/source-archives.md), verified again before the
 publisher allocates release state. A failed download or checksum mismatch
-stops publication. There is no additional version pin to update when Renovate
-changes the Python base.
+stops publication.
+
+The version and checksum come from the image, but the notice index and the
+pip source evidence are reviewed for one archive at a time. So a new Python
+base needs the steps in [update the Python base](#update-the-python-base)
+before it can release.
 
 After both native builds finish, a separate job collects one Debian source
 bundle for their combined package list. It retains version-matched source and
@@ -169,6 +173,94 @@ source URL, checksum, size and notice coverage before updating that recipe;
 don't change package versions to make the evidence match. The
 [embedded-source reference](../reference/source-archives.md#cryptographys-embedded-openssl-source)
 describes the archive layout and remaining limits.
+
+### Update the Python base
+
+A new base digest changes more than the Dockerfile line. Follow these steps
+when the image gate reports a fixable finding in a base package, or when
+Renovate proposes a new base.
+
+Renovate's pull request can't carry this work, because the
+[Renovate guide](../how-to/manage-renovate-updates.md) keeps maintainers off
+its branch. Make the change in your own pull request, and close Renovate's
+after yours merges.
+
+1. Choose the digest and change the tag and index digest in the `Dockerfile`.
+   This command prints the index digest for a tag:
+
+    ```bash
+    docker buildx imagetools inspect python:<version>-slim-trixie
+    ```
+
+    The newest rebuild of a tag may still lack a fix. Check the package
+    versions in the next step before you do the rest.
+
+2. Push the change. The `Container` jobs fail at **Compare third-party
+   runtime inventory**. Download both
+   `distribution-inventory-review-<architecture>` artifacts, review the
+   changed components, and regenerate both baselines. Follow
+   [review changes to container components](https://github.com/stampbot/extra-codeowners/blob/main/CONTRIBUTING.md#review-changes-to-container-components).
+
+3. Review every statement in `security/vex/runtime.openvex.json` against the
+   new packages. Debian package URLs carry the package version and the full
+   Debian version, so a point release changes all of them.
+
+    - A `fixed` statement needs evidence that the installed version contains
+      the fix. The slim image has no package changelogs, so read the
+      changelog of the installed source package version on Debian Snapshot.
+      Also check that the scanner's Debian record gives a fixed version no
+      later than the installed one.
+    - A `not_affected` statement for a package that changed needs a new
+      assessment. Change it to `fixed` with that evidence, review
+      reachability again for the new version, or remove it when the scanner
+      no longer reports the finding.
+
+    Then [rebind the file](#update-a-vex-claim) and add a dated section to the
+    [runtime review](https://github.com/stampbot/extra-codeowners/blob/main/security/vex/runtime-review.md).
+
+4. Add the source evidence to `tools/release_sources.py`. Every new base
+   digest needs each platform's pip layer: the compressed digest and size of
+   the layer that contains
+   `usr/local/lib/python3.14/ensurepip/_bundled/pip-<version>-py3-none-any.whl`.
+   If the CPython source archive also changed, add entries for the new
+   archive: the notice index, the HACL* and incorporated-software notices,
+   the pip wheel's SHA-256, and the URL, SHA-256 and size of pip's source
+   archive. Compare each indexed file with the previous archive before you
+   reuse a hash.
+
+    Add entries; don't edit or remove the ones for published archives. The
+    release rescan verifies published bundles with the code on `main`.
+
+5. Update the files that name the old base. The package and Debian versions
+   are in `tests/test_runtime_vex.py`, and the evidence digests are in
+   `tests/test_release_sources.py`. The
+   [source archive reference](../reference/source-archives.md), the
+   vulnerability statements section of `SECURITY.md` and the changelog
+   describe the base in prose.
+
+6. Before you merge, run the release's product check with both inventories
+   from step 2:
+
+    ```bash
+    python -I -S -B tools/release_vex.py stage \
+      --source security/vex/runtime.openvex.json --runtime-root . \
+      --lock uv.lock \
+      --inventory distribution-inventory-amd64.json \
+      --inventory distribution-inventory-arm64.json
+    ```
+
+    It prints nothing and exits zero when every product URL matches a package
+    in both images.
+
+Pull-request CI enforces only part of this. The `Container` jobs fail until
+both baselines match and until the VEX file is rebound. A test fails when
+the Dockerfile's Python version has no source evidence. Nothing in a pull
+request compares the statements' package URLs with the new image, and
+nothing checks the archive checksum or the pip layers. Those mistakes stop
+the release workflow on `main`, after the merge.
+
+The [December 9, 2026 review](https://github.com/stampbot/extra-codeowners/blob/main/security/vex/runtime-review.md#python-31411-runtime-december-9-2026-utc)
+is a worked example.
 
 ### Update a VEX claim
 
@@ -211,7 +303,7 @@ a vulnerability status.
 
 The publisher copies the reviewed bytes only when every product URL matches the
 signed native inventories. A generic CPython URL, such as
-`pkg:generic/python@3.14.10`, requires the same interpreter version, official
+`pkg:generic/python@3.14.11`, requires the same interpreter version, official
 source URL and source SHA-256 in both platform inventories. It accepts no
 qualifiers. Generic embedded-library URLs still require their reviewed native
 source recipes and lock bindings. Debian URLs must identify the released architecture
@@ -266,6 +358,7 @@ hid a missing or mutable input.
 - [Review current project status](../reference/project-status.md)
 - [Read the decision records](../explanation/adrs/index.md)
 - [Review the runtime base image](../explanation/runtime-base.md)
+- [Update the Python base](#update-the-python-base)
 - [Respond to a dependency audit](../how-to/respond-to-dependency-audit.md)
 - [Rescan a published image](../how-to/rescan-published-image.md)
 - [Review or recover a Renovate update](../how-to/manage-renovate-updates.md)
