@@ -275,6 +275,7 @@ class Settings(BaseSettings):
     worker_authority_concurrency: int = Field(default=1, ge=1, le=4)
     worker_invalidation_concurrency: int = Field(default=2, ge=2, le=4)
     authority_fanout_concurrency: int = Field(default=2, ge=1, le=8)
+    authority_branch_listing_max_branches: int = Field(default=10, ge=0, le=100)
     webhook_invalidation_timeout_seconds: float = Field(default=5.0, ge=0.1, le=8.0)
     reconcile_enabled: bool = True
     reconcile_interval_seconds: int = Field(default=300, ge=60, le=86400)

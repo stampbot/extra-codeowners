@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ## [Unreleased]
 
+### Changed
+
+- After a push, list only the open PRs that target the pushed branch when
+  GitHub returns them in one response. A push to a branch that no PR targets
+  now costs one listing request instead of a pass over the repository's whole
+  PR history, so the repository's other evaluations wait less.
+  `EXTRA_CODEOWNERS_AUTHORITY_BRANCH_LISTING_MAX_BRANCHES` limits how many
+  branches one pass lists this way; the default is `10`, and `0` turns it off.
+  `extra_codeowners_authority_pull_listings_total` counts which listing each
+  attempt chose.
+
 ### Security
 
 - Update the container to the Python 3.14.11 base image, which identifies

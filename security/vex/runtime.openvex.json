@@ -1,8 +1,8 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:6f01b742-6b42-5d80-987a-bb6df0b070cb",
+  "@id": "urn:uuid:eb301b05-8e78-5ac4-90cb-ad82090716ab",
   "author": "Extra CODEOWNERS maintainers",
-  "last_updated": "2026-12-10T00:59:11Z",
+  "last_updated": "2026-12-12T16:43:32Z",
   "role": "VEX document producer",
   "statements": [
     {
@@ -1400,9 +1400,9 @@
       }
     }
   ],
-  "timestamp": "2026-12-10T00:59:11Z",
+  "timestamp": "2026-12-12T16:43:32Z",
   "tooling": "Vexcalibur + Extra CODEOWNERS runtime binding",
-  "version": 71,
+  "version": 72,
   "x_extra_codeowners_runtime": {
     "files": {
       ".dockerignore": "3f9dc9d3a79fe3085f25de88403b5563ad5c7fa7010bef94c5e55f24bd3cf691",
@@ -1439,14 +1439,14 @@
       "extra_codeowners/dco.py": "8c3a0b541fe021fb9f05500ca9278306901010c219e7e1199ca5e205c138e68d",
       "extra_codeowners/discovery_cache.py": "6ab8504381c2f8b627b97d40cd8a709168c11c5f1f32fde7fca8c0be18b04d8c",
       "extra_codeowners/evaluator.py": "3fce3e89b9da1bfdf483c5f48a0a94a6dab6c0a9b9fa9eb74c5831407cd6c836",
-      "extra_codeowners/github.py": "ec54815433beeeed99e8c5ef9f80e979c4275214fc2179450bb54d05be04fc38",
+      "extra_codeowners/github.py": "02c3ebc881683a02a41298f63f105d41f9ed5adc3de1974caec8612b9991eed5",
       "extra_codeowners/logging.py": "a59227e76ec7809ff8bb88fee997abb9b99f32e81a4c8d16bcfc72c0c0abf33f",
       "extra_codeowners/manifest.py": "33d42ac16b8218562f2baf6c0bc7c6664b03354bbf274cb0381e94740b76681e",
       "extra_codeowners/merge_group_work.py": "4f74648507e43c675cc85637ea22c851506b7f7bfca2dfe653aa39616603b12c",
       "extra_codeowners/merge_group_worker.py": "481b4c161fb6681ac0629ce2e344a58d3f1c1611bac6d7720570446555a01c21",
       "extra_codeowners/merge_queue.py": "d90b41cb299f847ba13eb51817d36256b96fdd74d437f3a3a4181992c30d05cd",
       "extra_codeowners/merge_queue_paths.py": "3d58f4716fac996fdfd995e37e7987d26f7b3cdf2d17d4af73f029735c8c33f6",
-      "extra_codeowners/metrics.py": "43f47174e47e6a8cfae2bda503365674d212183582a67161a7f22bd392798a1b",
+      "extra_codeowners/metrics.py": "2df7440a88b5eaa5c183a827a36b5d96b40c90be26ffec72322ea72410084407",
       "extra_codeowners/migrations.py": "ceb9536b08ae7e37c36adf2d8e505d9e833dc57dc8332e45faf14a44317f3111",
       "extra_codeowners/models.py": "dea5b482c3c6228321b577e8d1916b9e1298d4248add5b0a4544982668ea0b60",
       "extra_codeowners/ordered_prefetch.py": "44c1e7383f94916e6d6c8da13976605440cb771c0b79e1c444c540bf6c14149a",
@@ -1457,8 +1457,8 @@
       "extra_codeowners/reconciliation_sweep.py": "075cedff6f789a39b4171d2a49eb461ccffdf3fb546183fa421af588f0443d9c",
       "extra_codeowners/reconciliation_tracing.py": "0f650bf2300e26d1485fa7df71b71dccbb7739653e049d452d6b30ee9b6b9931",
       "extra_codeowners/request_timing.py": "7c53fcfdec4b8a5b1cf3427c8bd354b76bc6f255ac7374540a6cae0886a48c19",
-      "extra_codeowners/service.py": "f908c636e46a90129a29cea49c1c2fb8b295ea22e9b2290e6dac5a8feb980824",
-      "extra_codeowners/settings.py": "ffb610e544bb67dc6e38917bacada0ddec9e500e633843bee278618bdf573e8e",
+      "extra_codeowners/service.py": "ab1ebedd1a1c67c08e971f4dd624778bb46f35f0f8606bd6efefff869b5f724e",
+      "extra_codeowners/settings.py": "0a83dfd58cf0a53df3640b07667943b0136ab693efd38e9bd00954192f47a3d2",
       "extra_codeowners/trace_context.py": "f79ca91baa1dd615c80546c66a6b370ba78ec7106dece3feb201d10250078532",
       "extra_codeowners/tracing.py": "49641dd6cb9b5b6da1e6026b90925a73eb3112d13a069afd202e741d261f76f9",
       "extra_codeowners/webhook_ingress.py": "e89d036f480aa44722259e1dedab59b974fb29808ca8281637d92dc9137f249b",
@@ -1480,7 +1480,7 @@
       "tools/source_recipes/wheel-supplement-protobuf-7.35.1.json": "5b407c288cf74e090f4934113f9bb6f7907a37d6ccbb228321bedb0612b03c8f",
       "uv.lock": "f8a9a125ba46d5275da8300e3f640e5767df2f451f7601a26e4be17c81e3f70e"
     },
-    "review": "Reviewed the base-push fan-out change against all existing runtime VEX statements. A pull request whose head has a confirmed failing result now keeps its check while a recheck is queued. The change adds one pull-request read and one check-run list read through the existing bounded GitHub JSON client, one audit-table SELECT through SQLAlchemy, and boolean comparisons on the parsed results. It adds no package, native call, command execution, compression, resolver debug or locale formatting path, FIPS/hash operation, Base64 encoder use, or change to signing, TLS, database transport or build inputs. The fixed component versions and the not-affected caller boundaries are unchanged.",
+    "review": "Reviewed the authority branch-listing change against all existing runtime VEX statements. A repository authority pass for specific branches may now send one pull-request listing request per branch, filtered by base branch and open state, through the existing bounded GitHub JSON client, and reads the repository listing as before when a branch listing is incomplete. The change adds one compiled pattern in Python's own re engine for branch names, one Prometheus counter, one integer setting, and list and set operations on the parsed results. It adds no package, native call, command execution, compression, PCRE2 or SQLite use, locale formatting path, FIPS or hash operation, or change to signing, TLS configuration, certificate handling, database transactions or schema. Dependencies, the lockfile, the Dockerfile and image inputs are unchanged. The OpenSSL not_affected statements still hold because the new request uses the same HTTPS client path as every other GitHub read, and every fixed statement is unaffected. Only the reviewed source binding is refreshed.",
     "schema_version": 1
   }
 }
