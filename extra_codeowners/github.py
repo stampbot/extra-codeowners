@@ -115,6 +115,22 @@ _NAMED_REPOSITORY_ENDPOINT_RE = re.compile(
 _ID_REPOSITORY_ENDPOINT_RE = re.compile(r"^/repositories/[1-9][0-9]*(?P<suffix>/.*)$")
 
 
+_EXACT_BRANCH_FILTER_RE = re.compile(r"[A-Za-z0-9._/-]+")
+
+
+def authority_branch_filter_is_exact(base_ref: str) -> bool:
+    """Return whether discovery trusts GitHub's ``base`` filter for this branch name.
+
+    GitHub reads ``refs/heads/x`` as the branch ``x``, so a branch whose own
+    name starts with ``refs/`` could be answered for a different branch. Other
+    names must use only ASCII letters, digits, ``.``, ``_``, ``/`` and ``-``.
+    The set is deliberately narrow; any other name reads the repository listing.
+    """
+    return _EXACT_BRANCH_FILTER_RE.fullmatch(base_ref) is not None and not base_ref.startswith(
+        "refs/"
+    )
+
+
 def _request_operation(method: str, path: str) -> str:
     """Return a fixed, non-sensitive name for a GitHub API operation.
 
@@ -417,6 +433,10 @@ class GitHubRateLimitError(GitHubAPIError):
             self.retry_after_seconds,
         )
         self._fallback_backpressure = (store, scope)
+
+
+class GitHubListingFilterError(GitHubError):
+    """A filtered listing held an entry that its filter excludes."""
 
 
 class GitHubBackpressureWriteError(GitHubError):
@@ -3373,13 +3393,26 @@ class GitHubClient:
         if not response.is_success:
             self._raise_api_error(response, "GET", path)
         page_items = response.json()
+        pulls, last_number = self._validated_authority_pulls(page_items, path, after_number)
+        has_next = self._response_has_next_page(response, page, len(page_items))
+        self._remember_discovery_response(path, installation_id, params, response)
+        return AuthorityPullPage(
+            pulls=pulls,
+            next_page=page + 1 if has_next else 0,
+            last_number=last_number,
+        )
+
+    @staticmethod
+    def _validated_authority_pulls(
+        page_items: object, path: str, after_number: int
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Validate one listing response and return its open pulls and last number."""
         if not isinstance(page_items, list):
             raise GitHubError(f"expected list response from GET {path}")
         if len(page_items) > 100:
             raise GitHubError(
                 f"stable pull listing page exceeded the 100-item limit for GET {path}"
             )
-
         pulls: list[dict[str, Any]] = []
         last_number = after_number
         seen_numbers: set[int] = set()
@@ -3415,14 +3448,52 @@ class GitHubClient:
             last_number = number
             if state == "open":
                 pulls.append(pull)
+        return pulls, last_number
 
-        has_next = self._response_has_next_page(response, page, len(page_items))
-        self._remember_discovery_response(path, installation_id, params, response)
-        return AuthorityPullPage(
-            pulls=pulls,
-            next_page=page + 1 if has_next else 0,
-            last_number=last_number,
+    async def list_authority_branch_pulls(
+        self, installation_id: int, repository: str, base_ref: str
+    ) -> list[dict[str, Any]] | None:
+        """List the open pull requests targeting one branch, from a single response.
+
+        ``None`` means one response can't prove the answer, so the caller must
+        read the repository listing instead. It never means "no pull requests".
+        A failed or invalid response raises.
+
+        Only one response counts. Closing or retargeting a pull request removes
+        it from this listing, which can move a later entry across a page
+        boundary, where no request would see it.
+        """
+        if not authority_branch_filter_is_exact(base_ref):
+            return None
+        path = f"/repos/{repository}/pulls"
+        params = {
+            "base": base_ref,
+            "state": "open",
+            "sort": "created",
+            "direction": "asc",
+            "per_page": 100,
+            "page": 1,
+        }
+        # Each pushed branch would add an entry to the page cache and could
+        # evict the repository listing's pages, so this response isn't kept.
+        response = await self._api_response(
+            "GET", path, installation_id=installation_id, params=params
         )
+        if not response.is_success:
+            self._raise_api_error(response, "GET", path)
+        page_items = response.json()
+        pulls, _ = self._validated_authority_pulls(page_items, path, 0)
+        if len(pulls) != len(page_items) or any(pull["base"]["ref"] != base_ref for pull in pulls):
+            # GitHub didn't apply the filter that was sent, so this response
+            # can't be trusted to hold every pull request targeting the branch.
+            raise GitHubListingFilterError(
+                "branch pull listing does not match its base and state filter"
+            )
+        # GitHub sends no Link header with a complete single page. A full page
+        # without one may still continue.
+        if response.headers.get_list("link") or len(page_items) >= 100:
+            return None
+        return pulls
 
     async def list_commit_pulls(
         self, installation_id: int, repository: str, head_sha: str

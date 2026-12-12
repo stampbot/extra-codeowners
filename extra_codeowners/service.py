@@ -8,7 +8,7 @@ import json
 import math
 import time
 from collections import OrderedDict
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -49,6 +49,7 @@ from extra_codeowners.evaluator import (
 from extra_codeowners.github import (
     MAX_CODEOWNERS_BYTES,
     MAX_PULL_FILES,
+    AuthorityPullPage,
     GitHubAPIError,
     GitHubBackpressureWriteError,
     GitHubClient,
@@ -58,6 +59,7 @@ from extra_codeowners.github import (
     InstallationRepositoriesChangedError,
     PullRequestTooLargeError,
     RegularFileRead,
+    authority_branch_filter_is_exact,
 )
 from extra_codeowners.merge_group_worker import MergeGroupWorker
 from extra_codeowners.merge_queue import (
@@ -69,6 +71,7 @@ from extra_codeowners.merge_queue import (
 )
 from extra_codeowners.merge_queue_paths import MergeTreeEvidenceError
 from extra_codeowners.metrics import (
+    AUTHORITY_PULL_LISTINGS,
     DEAD_JOBS,
     EVALUATION_SECONDS,
     EVALUATIONS,
@@ -120,6 +123,8 @@ CODEOWNERS_LOCATIONS: Final = (
 log = structlog.get_logger()
 MAX_TEAM_MEMBERSHIP_LOOKUPS: Final = 250
 MAX_PATH_MATCH_OPERATIONS: Final = 2_000_000
+# One page of GitHub's pull request listing holds at most this many entries.
+AUTHORITY_PAGE_SIZE: Final = 100
 
 
 class EvidenceLimitError(GitHubError):
@@ -3003,17 +3008,23 @@ class Worker:
         next_page = job.listing_next_page
         last_number = job.listing_last_number
         completed_number = job.pull_cursor_number
+        branch_pulls = await self._authority_branch_pulls(job, full_name, target_base_refs)
         while next_page:
-            try:
-                page = await self.evaluator.github.list_authority_pull_page(
-                    job.installation_id, full_name, page=next_page, after_number=last_number
-                )
-            except GitHubAPIError as error:
-                if error.status_code not in {301, 308, 404, 410}:
-                    raise
-                if not await self._authority_repository_absent(job):
-                    raise
-                return
+            if branch_pulls is not None:
+                # The branch listings stand in for the repository listing as
+                # its only page, so the checkpoints below treat them that way.
+                page = AuthorityPullPage(branch_pulls, next_page=0, last_number=last_number)
+            else:
+                try:
+                    page = await self.evaluator.github.list_authority_pull_page(
+                        job.installation_id, full_name, page=next_page, after_number=last_number
+                    )
+                except GitHubAPIError as error:
+                    if error.status_code not in {301, 308, 404, 410}:
+                        raise
+                    if not await self._authority_repository_absent(job):
+                        raise
+                    return
 
             requests: list[JobRequest] = []
             observations: dict[int, str] = {}
@@ -3120,6 +3131,75 @@ class Worker:
             handled.clear()
             next_page = page.next_page
             last_number = page.last_number
+
+    async def _authority_branch_pulls(
+        self,
+        job: ClaimedAuthorityJob,
+        full_name: str,
+        target_base_refs: Mapping[str, str],
+    ) -> list[dict[str, Any]] | None:
+        """Read a targeted pass's open pull requests with one request per branch.
+
+        ``None`` selects the repository listing, or reads nothing when the
+        listing is already finished. A failed or incomplete branch listing is
+        never read as "no pull requests". Rate limits propagate, so the pass is
+        deferred instead of spending a repository listing.
+        """
+        if not job.listing_next_page:
+            return None
+        if (
+            not target_base_refs
+            or job.base_ref is not None
+            or len(target_base_refs) > self.settings.authority_branch_listing_max_branches
+            or job.listing_next_page != 1
+            or job.listing_last_number != 0
+            # After any failed attempt, read the listing that has no new
+            # failure modes, so a fault in branch listings alone can't hold
+            # the fence. A deferral doesn't count as a failed attempt.
+            or job.attempts > 1
+            or not all(authority_branch_filter_is_exact(ref) for ref in target_base_refs)
+        ):
+            AUTHORITY_PULL_LISTINGS.labels("repository").inc()
+            return None
+        pulls: list[dict[str, Any]] = []
+        usable = True
+        try:
+            for base_ref in sorted(target_base_refs):
+                branch = await self.evaluator.github.list_authority_branch_pulls(
+                    job.installation_id, full_name, base_ref
+                )
+                # Together the branch listings stand in for one page, so they
+                # hold no more pull requests than a page does.
+                if branch is None or len(pulls) + len(branch) > AUTHORITY_PAGE_SIZE:
+                    usable = False
+                    break
+                pulls.extend(branch)
+        except GitHubError as error:
+            status_code = error.status_code if isinstance(error, GitHubAPIError) else None
+            if (
+                isinstance(error, (GitHubRateLimitError, GitHubBackpressureWriteError))
+                or status_code in {401, 403, 429}
+                or (status_code is not None and status_code >= 500)
+            ):
+                # The repository listing would spend more of the same limit or
+                # meet the same refusal or outage. Let the attempt end as it
+                # would have.
+                raise
+            log.warning(
+                "authority_branch_listing_failed",
+                installation_id=job.installation_id,
+                repository=full_name,
+                branches=len(target_base_refs),
+                error_type=type(error).__name__,
+                status_code=status_code,
+            )
+            usable = False
+        # A pull request in two branch listings was retargeted between them.
+        if not usable or len({pull["number"] for pull in pulls}) != len(pulls):
+            AUTHORITY_PULL_LISTINGS.labels("repository_fallback").inc()
+            return None
+        AUTHORITY_PULL_LISTINGS.labels("branch").inc()
+        return pulls
 
     async def _process_authority(
         self,

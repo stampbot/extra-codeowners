@@ -38,8 +38,15 @@ def test_defaults_keep_insecure_escape_hatch_disabled() -> None:
     assert settings.tracing_sample_ratio == 0.1
     assert settings.tracing_include_private_metadata is False
     assert settings.authority_fanout_concurrency == 2
+    assert settings.authority_branch_listing_max_branches == 10
     assert settings.is_organization_config_repository("example/.github") is True
     assert settings.is_organization_config_repository("example/project") is False
+
+
+@pytest.mark.parametrize("value", [-1, 101])
+def test_branch_listing_limit_stays_within_one_authority_batch(value: int) -> None:
+    with pytest.raises(ValidationError, match="authority_branch_listing_max_branches"):
+        Settings(_env_file=None, authority_branch_listing_max_branches=value)
 
 
 def test_invalidation_workers_reserve_one_lane_for_recovery() -> None:
