@@ -882,8 +882,15 @@ class EvaluationService:
         repository_owner: str,
         login: str,
         verified_teams: frozenset[str],
+        direct_owners: frozenset[str],
     ) -> tuple[bool, frozenset[str]]:
         """Resolve direct and team CODEOWNER evidence for one GitHub user."""
+
+        memberships = self._human_team_aliases(
+            installation_id, repository_owner, login, verified_teams
+        )
+        if f"@{login.strip().lower()}" not in direct_owners:
+            return False, await memberships
 
         return await asyncio.gather(
             self.github.user_can_own_repository(
@@ -891,12 +898,7 @@ class EvaluationService:
                 repository,
                 login,
             ),
-            self._human_team_aliases(
-                installation_id,
-                repository_owner,
-                login,
-                verified_teams,
-            ),
+            memberships,
         )
 
     async def _validated_apps(
@@ -964,6 +966,7 @@ class EvaluationService:
         team_owners: frozenset[str],
         head_sha: str,
         *,
+        direct_owners: frozenset[str],
         additional_human_identity_count: int = 0,
     ) -> tuple[tuple[PullRequestReview, ...], frozenset[str]]:
         reviews: list[PullRequestReview] = []
@@ -1072,6 +1075,7 @@ class EvaluationService:
                     repository_owner,
                     login,
                     verified_teams,
+                    direct_owners,
                 )
                 actor = ReviewActor(
                     kind=ActorKind.HUMAN,
@@ -1224,6 +1228,9 @@ class EvaluationService:
                 require_reviewed_paths(candidate_paths, changed_files)
             path_owners = resolve_path_owners(document, changed_files)
             repository_owner = job.repository_full_name.split("/", 1)[0]
+            direct_owners = frozenset(
+                owner for _, owners in path_owners for owner in owners if "/" not in owner
+            )
             team_owners = frozenset(
                 owner
                 for _, owners in path_owners
@@ -1242,6 +1249,7 @@ class EvaluationService:
                 organization,
                 team_owners,
                 head_sha,
+                direct_owners=direct_owners,
                 additional_human_identity_count=int(author_identity is not None),
             )
             author = None
@@ -1253,6 +1261,7 @@ class EvaluationService:
                     repository_owner,
                     author_login,
                     verified_teams,
+                    direct_owners,
                 )
                 author = PullRequestAuthor(
                     login=author_login,
