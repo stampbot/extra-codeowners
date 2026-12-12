@@ -37,7 +37,15 @@ The App registration requests one organization permission:
 
 Team CODEOWNERS require Members read. Extra CODEOWNERS does not request organization Administration write.
 
-For direct users, the service calls GitHub's [Get repository permissions for a user](https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user), which uses Metadata read. For teams, it checks that the team is visible, verifies active membership, and calls [Check team permissions for a repository](https://docs.github.com/en/rest/teams/teams#check-team-permissions-for-a-repository). That endpoint requires Members read and Metadata read, and its result includes inherited access.
+Extra CODEOWNERS calls [Get repository permissions for a user](https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user)
+only when a CODEOWNERS rule that applies to a changed path names the reviewer
+or eligible PR author individually. For a rename, both paths count. This
+lookup uses Metadata read.
+
+For team owners, Extra CODEOWNERS checks the team's visibility,
+the person's active membership, and the team's access to the repository.
+[Check team permissions for a repository](https://docs.github.com/en/rest/teams/teams#check-team-permissions-for-a-repository)
+requires Members read and Metadata read. Its result includes inherited access.
 
 These GitHub permission values qualify an owner:
 

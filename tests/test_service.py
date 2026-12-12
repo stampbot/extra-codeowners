@@ -3105,6 +3105,7 @@ async def test_malformed_opinionated_review_fails_closed() -> None:
             OrganizationPolicy(),
             frozenset({"@example/platform"}),
             HEAD,
+            direct_owners=frozenset(),
         )
 
 
@@ -3121,6 +3122,7 @@ async def test_author_evidence_counts_toward_team_membership_lookup_budget() -> 
             OrganizationPolicy(),
             frozenset({"@example/platform"}),
             HEAD,
+            direct_owners=frozenset(),
             additional_human_identity_count=MAX_TEAM_MEMBERSHIP_LOOKUPS + 1,
         )
 
