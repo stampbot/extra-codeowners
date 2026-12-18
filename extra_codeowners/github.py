@@ -211,6 +211,23 @@ def _request_outcome(response: httpx.Response, *, allow_not_found: bool) -> str:
     return "unexpected_status"
 
 
+_POLICY_ROOT_QUERY: Final = """\
+query PolicyRoot($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    nameWithOwner
+    defaultBranchRef {
+      prefix
+      name
+      target {
+        __typename
+        oid
+        ... on Commit { tree { oid } }
+      }
+    }
+  }
+}
+"""
+
 _DCO_PULL_COMMITS_QUERY: Final = """\
 query DcoPullCommits(
   $owner: String!
@@ -2482,6 +2499,44 @@ class GitHubClient:
     ) -> RegularFileRead:
         return _PinnedFiles(self, installation_id, repository, ref, retain).read
 
+    async def _default_branch_files(self, installation_id: int, repository: str) -> _PinnedFiles:
+        """Bind the commit and its tree to one fresh default-branch observation."""
+        owner, name = repository.split("/", 1)
+        data = await self._graphql(
+            installation_id,
+            query=_POLICY_ROOT_QUERY,
+            variables={"owner": owner, "name": name},
+            operation="policy root",
+            max_bytes=64 * 1024,
+        )
+        repo = data.get("repository")
+        if (
+            not isinstance(repo, dict)
+            or not isinstance(repo.get("nameWithOwner"), str)
+            or repo["nameWithOwner"].lower() != repository.lower()
+        ):
+            raise GitHubError("GitHub did not identify the requested policy repository")
+        branch = repo.get("defaultBranchRef")
+        if (
+            not isinstance(branch, dict)
+            or branch.get("prefix") != "refs/heads/"
+            or not isinstance(branch.get("name"), str)
+            or not branch["name"]
+        ):
+            raise GitHubError("policy repository omitted its default branch")
+        target = branch.get("target")
+        if not isinstance(target, dict) or target.get("__typename") != "Commit":
+            raise GitHubError("policy default branch did not identify a commit")
+        tree = target.get("tree")
+        try:
+            revision = require_object_id(target.get("oid"))
+            root = require_object_id(tree.get("oid") if isinstance(tree, dict) else None)
+        except MergeTreeEvidenceError as error:
+            raise GitHubError("invalid policy commit or tree ID") from error
+        files = _PinnedFiles(self, installation_id, repository, revision, ())
+        files.root = root
+        return files
+
     async def get_regular_file_text(
         self,
         installation_id: int,
@@ -2493,11 +2548,8 @@ class GitHubClient:
     ) -> str | None:
         """Read a regular file at one commit; the Contents API alone follows symlinks."""
         if ref is None:
-            metadata = await self.get_repository(installation_id, repository)
-            default_branch = metadata.get("default_branch")
-            if not isinstance(default_branch, str):
-                raise GitHubError("policy repository omitted its default branch")
-            ref = await self.get_branch_head(installation_id, repository, default_branch)
+            files = await self._default_branch_files(installation_id, repository)
+            return await files.read(path, max_bytes=max_bytes)
         return await self.regular_files_at(installation_id, repository, ref)(
             path, max_bytes=max_bytes
         )

@@ -285,8 +285,11 @@ membership, and policy.
 
 The worker reads the repository policy and CODEOWNERS at the same target
 commit. When the two paths share a directory, it checks that Git tree once.
-It reads each file's contents separately and starts a fresh tree walk for
-the organization policy. No tree evidence carries over to the next job.
+It reads CODEOWNERS while loading the organization policy. After checking
+installation access, the worker asks GitHub for the policy repository's
+default branch, commit and root tree in one GraphQL query. It walks that
+tree separately and reads the file at the returned commit. No tree
+evidence carries over to the next job.
 
 The worker obtains a short-lived installation token and asks the GitHub adapter
 for authoritative evidence. It passes an immutable snapshot to the evaluator,
