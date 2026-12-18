@@ -44,6 +44,9 @@ class LinkedScanSampler(Sampler):
         trace_state: TraceState | None = None,
     ) -> SamplingResult:
         sampled = get_value(_SCAN_SAMPLED, parent_context)
+        if name in {"queue.observation", "worker.evaluation"} and links:
+            # Only locally captured, sampled delivery contexts enter these roots.
+            sampled = links[0].context.trace_flags.sampled
         if isinstance(sampled, bool):
             return SamplingResult(
                 Decision.RECORD_AND_SAMPLE if sampled else Decision.DROP,

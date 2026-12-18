@@ -630,7 +630,15 @@ async def test_worker_links_the_claimed_webhook_context_without_exporting_privat
     tracing.shutdown()
     [span] = exporter.get_finished_spans()
     assert span.name == "worker.evaluation"
-    assert span.attributes == {
+    assert span.attributes is not None
+    for field in ("queue.delivery_age_seconds", "queue.available_age_seconds"):
+        age = span.attributes[field]
+        assert isinstance(age, float) and age >= 0
+    assert dict(span.attributes) == {
+        "queue.delivery_age_seconds": span.attributes["queue.delivery_age_seconds"],
+        "queue.available_age_seconds": span.attributes["queue.available_age_seconds"],
+        "queue.attempt": 1,
+        "queue.outcome": "completed",
         "queue.kind": "evaluation",
         "queue.work_class": "interactive",
         "queue.producer_trace_linked": True,
@@ -638,6 +646,73 @@ async def test_worker_links_the_claimed_webhook_context_without_exporting_privat
     assert len(span.links) == 1
     assert span.links[0].context.trace_id == int(producer.trace_id, 16)
     assert span.links[0].context.span_id == int(producer.span_id, 16)
+
+
+@pytest.mark.asyncio
+async def test_trace_waiter_on_second_replica(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Verifies XCO-009 and XCO-011.
+    url = f"sqlite:///{tmp_path / 'replicas.db'}"
+    store = migrated_store(url)
+    other = QueueStore(url)
+    other.initialize()
+    exporter = InMemorySpanExporter()
+    tracing = Tracing(
+        enabled=True,
+        endpoint="http://example.test",
+        sample_ratio=1,
+        processor=SimpleSpanProcessor(exporter),
+    )
+    worker = Worker(settings(), store, MagicMock(), "first", tracing=tracing)
+    observer = Worker(settings(), other, MagicMock(), "second", tracing=tracing)
+    producer = TrustedTraceContext("a" * 32, "b" * 16, 1)
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
+    stop = asyncio.Event()
+    previous: set[tuple[str, str, str]] = set()
+
+    async def process(claimed: ClaimedAuthorityJob, owner: str) -> str:
+        nonlocal previous
+        store.accept_delivery(
+            "review",
+            "pull_request_review",
+            JobRequest(2, "example/project", 3, "review", HEAD, base_ref_hint="main"),
+            trace_context=producer,
+        )
+        assert other.claim("foreground", 60) is None
+        first = not previous
+        previous = await observer._observe_waits(previous)
+        assert previous == await observer._observe_waits(previous)
+        if first:
+            assert store.defer_authority(claimed, owner, "quota", 1, preserve_direct_wakeup=True)
+            return "budget_deferred"
+        assert store.complete_authority(claimed, owner)
+        stop.set()
+        return "completed"
+
+    monkeypatch.setattr(worker, "_process_authority", process)
+    await asyncio.wait_for(worker._run_authority_slot(stop, 0), timeout=5)
+    [initial, deferred, wait, authority] = exporter.get_finished_spans()
+    assert initial.attributes and deferred.attributes and wait.attributes
+    assert (
+        initial.attributes["queue.authority_attempt"]
+        == deferred.attributes["queue.authority_attempt"]
+    )
+    assert (
+        initial.attributes["queue.authority_attempt"] != wait.attributes["queue.authority_attempt"]
+    )
+    assert wait.links[0].context.trace_id == int(producer.trace_id, 16)
+    assert wait.attributes is not None and authority.attributes is not None
+    assert str(wait.attributes["queue.state"]).startswith("authority.")
+    assert (
+        wait.attributes["queue.authority_attempt"]
+        == authority.attributes["queue.authority_attempt"]
+    )
+    assert "example/project" not in str(wait.attributes)
+    assert other.claim("foreground", 60) is not None
+    tracing.shutdown()
+    other.close()
+    store.close()
 
 
 def record_guard_releases(store: QueueStore, events: list[str]) -> None:
