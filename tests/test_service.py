@@ -37,6 +37,7 @@ from extra_codeowners.database import (
     JobRequest,
     QueueStore,
     ReconciliationState,
+    SharedHeadEpoch,
     WorkClass,
     utcnow,
 )
@@ -1172,6 +1173,76 @@ async def test_stale_evaluation_rebinding_preserves_newer_work(
             assert row.reason == "newer"
     assert not github.checks
     assert store.pending_count() == (3 if change == "new-generation" else 4)
+
+
+@pytest.mark.parametrize(
+    ("error", "attempts", "delay"),
+    [
+        (GitHubAPIError(404, "POST", "/app/installations/2/access_tokens", "Not Found"), 20, 21600),
+        (
+            GitHubAPIError(
+                422,
+                "GET",
+                f"/repos/example/project/commits/{HEAD}/check-runs",
+                "No commit found for SHA: " + HEAD,
+            ),
+            20,
+            21600,
+        ),
+        (
+            GitHubAPIError(
+                422,
+                "GET",
+                f"/repos/example/project/commits/{HEAD}/check-runs",
+                "No commit found for SHA: " + HEAD,
+            ),
+            0,
+            2,
+        ),
+        (
+            GitHubAPIError(
+                422, "GET", f"/repos/example/project/commits/{HEAD}/check-runs", "Validation failed"
+            ),
+            20,
+            60,
+        ),
+        (GitHubAPIError(404, "GET", "/repos/example/project", "Not Found"), 20, 60),
+    ],
+)
+async def test_unavailable_head_retry_keeps_fence_until_new_delivery(
+    tmp_path: Path, error: GitHubAPIError, attempts: int, delay: int
+) -> None:
+    # Verifies XCO-010: neither a missing commit nor missing access completes revocation.
+    url = f"sqlite:///{tmp_path / 'head-retry.db'}"
+    store = migrated_store(url)
+    other = QueueStore(url)
+    github = FakeGitHub(changed_path="uv.lock")
+    github.existing_check_run_id = AsyncMock(side_effect=error)  # type: ignore[method-assign]
+    try:
+        request = JobRequest(2, "example/project", 3, "pull_request.opened", HEAD)
+        store.accept_delivery("first", "pull_request", request)
+        with store.session() as session:
+            session.scalars(select(SharedHeadEpoch)).one().attempts = attempts
+        claim = store.claim_shared_head_invalidation("one", 60)
+        assert claim is not None
+        service = EvaluationService(settings(), github, store)  # type: ignore[arg-type]
+        worker = Worker(settings(), store, service, "one")
+        before = utcnow()
+        assert await worker._process_shared_head(claim) == "failed"
+        with other.session() as session:
+            row = session.scalars(select(SharedHeadEpoch)).one()
+            due = row.available_at.replace(tzinfo=UTC)
+            assert before + timedelta(seconds=delay) <= due <= utcnow() + timedelta(seconds=delay)
+        assert other.claim_shared_head_invalidation("two", 60) is None
+        assert other.claim("two", 60, require_shared_head_ready=True) is None
+        other.accept_delivery("next", "pull_request", request)
+        new = other.claim_shared_head_invalidation("two", 60)
+        assert new and new.generation > claim.generation and new.attempts == 1
+        assert not store.complete_shared_head_invalidation(claim)
+        assert other.complete_shared_head_invalidation(new)
+    finally:
+        store.close()
+        other.close()
 
 
 @pytest.mark.parametrize("change", ["lease-lost", "new-generation", "lookup-error"])

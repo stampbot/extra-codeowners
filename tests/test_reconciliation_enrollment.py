@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 
 from extra_codeowners.api_budget import RecoveryApiBudget
 from extra_codeowners.database import InstallationApiBudget, JobRequest, QueueStore
-from extra_codeowners.github import GitHubClient, GitHubError
+from extra_codeowners.github import GitHubClient, GitHubError, GitHubRateLimitError
 from extra_codeowners.migrations import upgrade_database
 from extra_codeowners.service import Reconciler, ReconciliationOutcome
 from extra_codeowners.settings import Settings
@@ -237,6 +238,118 @@ async def test_bounded_negative_enrollment(tmp_path: Path, private_key: str) -> 
         provider.managed.add(provider.first_head)
         provider.base = "c" * 40
         await reads(1)
+    finally:
+        await github.close()
+        store.close()
+
+
+async def test_batch_rate_limit_does_not_start_rest_fallback(private_key: str) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201,
+                json={
+                    "token": "test",
+                    "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+                },
+            )
+        assert request.url.path == "/graphql"
+        return httpx.Response(
+            200, json={"errors": [{"type": "RATE_LIMITED", "message": "rate limit"}]}
+        )
+
+    client = GitHubClient(7, private_key, transport=httpx.MockTransport(respond))
+    try:
+        with pytest.raises(GitHubRateLimitError):
+            await client.heads_without_app_suites(17, "example/project", 101, ("a" * 40, "b" * 40))
+    finally:
+        await client.close()
+
+
+@pytest.mark.parametrize(
+    ("case", "rest", "queued"),
+    [
+        ("empty", 0, 0),
+        ("managed", 1, 1),
+        ("partial", 22, 0),
+        ("identity", 22, 0),
+        ("wrong_oid", 2, 0),
+        ("page", 2, 0),
+        ("low_budget", 2, 0),
+        ("shared", 2, 0),
+        ("changed", 2, 0),  # Changed head and the singleton after the 20-head batch.
+        ("policy", 0, 22),
+    ],
+)
+async def test_expired_negatives_require_fresh_suite_evidence(
+    tmp_path: Path, private_key: str, case: str, rest: int, queued: int
+) -> None:
+    # Verifies XCO-001, XCO-014 and XCO-019. Old evidence selects probes only.
+    batches = []
+
+    class Provider(DiscoveryProvider):
+        def respond(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path != "/graphql":
+                return super().respond(request)
+            body = json.loads(request.content)
+            variables = body["variables"]
+            assert variables["app"] == 7
+            repo: dict[str, Any] = {
+                "databaseId": 102 if case == "identity" else 101,
+                "nameWithOwner": "example/project",
+            }
+            heads = {k: v for k, v in variables.items() if k.startswith("h")}
+            batches.append(len(heads))
+            for k, oid in heads.items():
+                assert f"{k}: object(oid: ${k})" in body["query"]
+                repo[k] = {
+                    "oid": "f" * 40 if case == "wrong_oid" and k == "h0" else oid,
+                    "checkSuites": {
+                        "totalCount": int(oid in self.managed),
+                        "nodes": [],
+                        "pageInfo": {"hasNextPage": case == "page" and k == "h0"},
+                    },
+                }
+            result: dict[str, Any] = {
+                "data": {
+                    "repository": repo,
+                    "rateLimit": {"limit": 100, "remaining": 20 if case == "low_budget" else 95},
+                }
+            }
+            if case == "partial":
+                result["errors"] = [{"message": "incomplete query"}]
+            return httpx.Response(200, json=result)
+
+    provider = Provider(count=22)
+    provider.repo_id = 101
+    store = store_at(tmp_path)
+    reconciler, github = reconciler_for(provider, store, private_key, "leader")
+    now = 0.0
+    reconciler._work_clock = lambda: now
+    try:
+        assert (await scan(reconciler)).complete
+        assert not batches
+        provider.requests.clear()
+        if case == "managed":
+            provider.managed.add(f"{3:040x}")
+        if case == "shared":
+            provider.first_head = f"{2:040x}"
+        if case == "changed":
+            provider.first_head = "e" * 40
+        if case == "policy":
+            provider.policy_status = 200
+        now = 1800
+        next_poll(reconciler)
+        result = await scan(reconciler)
+        assert result.complete and result.queued == queued
+        assert sum(v for k, v in provider.requests.items() if k.endswith("/check-runs")) == rest
+        assert sum(v for k, v in provider.requests.items() if "/contents/" in k) == 1
+        if case == "policy":
+            assert not batches
+        elif case in {"shared", "changed", "low_budget"}:
+            assert batches == [20]
+        else:
+            assert batches == [20, 2]
     finally:
         await github.close()
         store.close()

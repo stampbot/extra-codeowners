@@ -78,7 +78,7 @@ Scheduled reconciliation remains the recovery path for a delivery that never rea
 
 | Event | Relevant action or change | Result |
 | --- | --- | --- |
-| `pull_request` | Open, reopen, synchronize, ready-for-review, convert-to-draft, edit, label, unlabel, request review, or remove review request | Enqueue that pull request because the head, base, changed files, or label restrictions may have changed. |
+| `pull_request` | Open, reopen, synchronize, ready-for-review, convert-to-draft, edit, label, or unlabel | Enqueue the PR. Requesting a reviewer or removing the request does not change an approval, so neither action starts an evaluation. |
 | `pull_request_review` | Submit, edit, or dismiss | Enqueue that pull request because approval or changes-requested evidence changed. |
 | `check_run` | Rerequest | Enqueue only when GitHub associates the rerequested check with exactly one pull request. |
 | `push` | Any non-deletion branch push in a target repository | Schedule durable repository fan-out, then reevaluate open pull requests whose base ref is that branch. A base push can change the merge base, changed paths, or applicable `CODEOWNERS` without changing the pull-request head. Tag pushes and deleted refs are ignored. |

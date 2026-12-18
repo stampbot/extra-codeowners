@@ -413,6 +413,7 @@ class GitHubAPIError(GitHubError):
         self.status_code = status_code
         self.method = method
         self.path = path
+        self.message = message
 
 
 class GitHubRateLimitError(GitHubAPIError):
@@ -599,6 +600,25 @@ class _PinnedFiles:
         return content
 
 
+MAX_CHECK_PROBES: Final = 20
+
+
+def _empty_app_suites(value: object, sha: str) -> bool:
+    if not isinstance(value, dict) or value.get("oid") != sha:
+        return False
+    suites = value.get("checkSuites")
+    if not isinstance(suites, dict):
+        return False
+    page = suites.get("pageInfo")
+    return (
+        type(suites.get("totalCount")) is int
+        and suites["totalCount"] == 0
+        and suites.get("nodes") == []
+        and isinstance(page, dict)
+        and page.get("hasNextPage") is False
+    )
+
+
 class GitHubClient:
     """GitHub App and installation API client.
 
@@ -632,6 +652,7 @@ class GitHubClient:
         self._request_semaphore = asyncio.Semaphore(max_in_flight_requests)
         self._tracing = tracing or Tracing(enabled=False)
         self._recovery_budget = recovery_budget
+        self._suite_probe_resume: dict[int, float] = {}
         # Large PR pages must not evict the small reference/check responses
         # that save one primary-quota charge per unchanged unenrolled head.
         # The combined accounted-byte bound remains 32 MiB.
@@ -2721,6 +2742,69 @@ class GitHubClient:
                 if isinstance(candidate, int):
                     return run
         return None
+
+    async def heads_without_app_suites(
+        self, installation_id: int, repository: str, repository_id: int, heads: tuple[str, ...]
+    ) -> frozenset[str]:
+        """Only a complete empty suite listing can replace the REST absence probe."""
+        if not 2 <= len(heads) <= MAX_CHECK_PROBES or self.app_id > 2**31 - 1:
+            return frozenset()
+        if self._suite_probe_resume.get(installation_id, 0) > time.monotonic():
+            return frozenset()
+        self._suite_probe_resume.pop(installation_id, None)
+        owner, name = repository.split("/", 1)
+        # Only bounded integer indices enter the query text. All GitHub inputs are variables.
+        variables = {f"h{i}": sha for i, sha in enumerate(heads)}
+        args = ", ".join(f"${key}: GitObjectID!" for key in variables)
+        fields = " ".join(
+            f"{key}: object(oid: ${key}) {{ oid ... on Commit {{ "
+            "checkSuites(first: 1, filterBy: {appId: $app}) { "
+            "totalCount nodes { id } pageInfo { hasNextPage } } } }"
+            for key in variables
+        )
+        query = (
+            f"query RecoveryChecks($owner: String!, $name: String!, $app: Int!, {args}) {{ "
+            "rateLimit { limit remaining } "
+            "repository(owner: $owner, name: $name) { databaseId nameWithOwner " + fields + " } }"
+        )
+        try:
+            data = await self._graphql(
+                installation_id,
+                query=query,
+                variables={"owner": owner, "name": name, "app": self.app_id, **variables},
+                operation="recovery check suites",
+                max_bytes=64 * 1024,
+            )
+        except (GitHubRateLimitError, GitHubBackpressureWriteError, GitHubOperationStoppedError):
+            raise
+        except GitHubAPIError as error:
+            if error.status_code in {401, 403, 429} or error.status_code >= 500:
+                raise
+            return frozenset()
+        except GitHubError:
+            return frozenset()
+        # Advisory leader-local cooldown, independent of the shared REST budget.
+        quota = data.get("rateLimit")
+        reserve = self._recovery_budget.reserve_percent if self._recovery_budget else 20
+        if (
+            not isinstance(quota, dict)
+            or type(quota.get("limit")) is not int
+            or type(quota.get("remaining")) is not int
+            or quota["remaining"] * 100 <= quota["limit"] * reserve
+        ):
+            self._suite_probe_resume[installation_id] = time.monotonic() + 300
+        repo = data.get("repository")
+        if (
+            not isinstance(repo, dict)
+            or type(repo.get("databaseId")) is not int
+            or repo["databaseId"] != repository_id
+            or not isinstance(repo.get("nameWithOwner"), str)
+            or repo["nameWithOwner"].lower() != repository.lower()
+        ):
+            return frozenset()
+        return frozenset(
+            sha for key, sha in variables.items() if _empty_app_suites(repo.get(key), sha)
+        )
 
     async def has_reconciliation_check(
         self,

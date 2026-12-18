@@ -40,6 +40,18 @@ def pull_payload(action: str = "opened") -> dict[str, object]:
     }
 
 
+@pytest.mark.parametrize("action", ["review_requested", "review_request_removed"])
+def test_reviewer_assignment_is_not_review_evidence(action: str) -> None:
+    # Verifies XCO-013 and XCO-014. Only the actual review changes the assessment.
+    assert evaluation_job(signed(pull_payload(action))) is None
+    for review in ("submitted", "edited", "dismissed"):
+        assert isinstance(
+            evaluation_job(signed(pull_payload(review), "pull_request_review")), JobRequest
+        )
+    for trigger in ("opened", "labeled", "unlabeled", "synchronize"):
+        assert isinstance(evaluation_job(signed(pull_payload(trigger))), JobRequest)
+
+
 def test_valid_pull_request_trigger_becomes_job() -> None:
     job = evaluation_job(signed(pull_payload()))
 
