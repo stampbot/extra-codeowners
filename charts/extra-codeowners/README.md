@@ -118,7 +118,8 @@ operator-controlled cluster-administration host.
 If you already chose a release, set `VERSION` to its version without the
 leading `v`. Otherwise the example looks up the latest stable release. It
 uses the resulting version for both the image and chart, and verifies both
-artifacts against this repository's release workflow before installation.
+artifacts against the tagged commit built on `main` by the release workflow
+on GitHub-hosted runners. The image must also match the immutable release asset.
 
 ```bash
 set -euo pipefail
@@ -135,14 +136,21 @@ test "$(
     --jq '.draft == false and .immutable == true'
 )" = true
 
+RELEASE_SHA="$(gh api "repos/stampbot/extra-codeowners/commits/tags/v$VERSION" --jq '.sha')"
+[[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
 export IMAGE_DIGEST="$(
   docker buildx imagetools inspect "$IMAGE_REPOSITORY:$VERSION" |
     awk '$1 == "Digest:" {print $2; exit}'
 )"
 printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
+test "$(gh release download "v$VERSION" --repo stampbot/extra-codeowners \
+  --pattern image-reference.txt --output -)" = "$IMAGE_REPOSITORY@$IMAGE_DIGEST"
 gh attestation verify "oci://$IMAGE_REPOSITORY@$IMAGE_DIGEST" \
   --repo stampbot/extra-codeowners \
-  --signer-workflow stampbot/extra-codeowners/.github/workflows/release.yml
+  --signer-workflow stampbot/extra-codeowners/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --source-digest "$RELEASE_SHA" \
+  --deny-self-hosted-runners
 
 helm pull oci://ghcr.io/stampbot/charts/extra-codeowners \
   --version "$VERSION" \
@@ -151,7 +159,10 @@ export CHART_ARCHIVE="$CHART_DIRECTORY/extra-codeowners-$VERSION.tgz"
 test -f "$CHART_ARCHIVE"
 gh attestation verify "$CHART_ARCHIVE" \
   --repo stampbot/extra-codeowners \
-  --signer-workflow stampbot/extra-codeowners/.github/workflows/release.yml
+  --signer-workflow stampbot/extra-codeowners/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --source-digest "$RELEASE_SHA" \
+  --deny-self-hosted-runners
 tar --extract --gzip --file "$CHART_ARCHIVE" --directory "$CHART_DIRECTORY"
 export CHART_PATH="$CHART_DIRECTORY/extra-codeowners"
 test -f "$CHART_PATH/Chart.yaml"

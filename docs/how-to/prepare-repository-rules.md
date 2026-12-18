@@ -10,9 +10,11 @@ review without a merge queue.
 - Let the App publish `Extra CODEOWNERS / approval` at least once so GitHub can
   offer the App as the check's expected source.
 
-Use a fresh head commit for each PR and don't reuse a passing head when
-retargeting. Use a [one-at-a-time queue](test-merge-queue.md) if you need a
-separate candidate check. The
+Use direct merges only if you trust everyone who can create target branches
+to approve changes. A passing check reflects the ownership rules of the
+target at evaluation time. Use a fresh head commit for each PR and after
+changing targets. Otherwise, keep native code-owner review or use a
+[one-at-a-time queue](test-merge-queue.md) for a separate candidate check. The
 [direct-merge limits](../explanation/threat-model.md#required-checks-without-a-merge-queue)
 explain how shared heads and check update timing affect this setup, and when
 to use native review instead.
@@ -38,7 +40,10 @@ In the applicable ruleset or branch-protection rule:
 
 1. Keep **Require a pull request before merging** enabled.
 2. Keep the desired **Required approvals** count, including `1` or more.
-3. Keep stale-review dismissal and latest-push approval rules.
+3. Enable **Dismiss stale pull request approvals when new commits are pushed**
+   and keep any latest-push approval rule. A review identifies a head commit.
+   It doesn't tell the App which target the reviewer saw. After a target
+   change, require a fresh head and new reviews even with dismissal enabled.
 4. Require `Extra CODEOWNERS / approval`, selecting the Extra CODEOWNERS App as
    its expected source.
 5. Verify that GitHub applies the App requirement to the target branch. Only

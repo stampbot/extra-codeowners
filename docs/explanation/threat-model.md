@@ -234,7 +234,10 @@ closed. Instead of retargeting a passing PR, close it and open a new one
 against the correct target with a fresh head. A different branch name alone
 doesn't change the commit. GitHub doesn't enforce this convention, so rely
 on it only where you trust the people and automation that can open or update
-a PR.
+a PR. This includes writers who can create their own target branches.
+The App reads the target's ownership rules, so a passing check may reflect
+a different set of owners or no required owners at all. Treat those writers
+as trusted to approve changes if you rely on the PR-head check alone.
 
 Even with unique heads, a dismissed review or other change in eligibility
 can leave the check green until the App learns of the change and updates
