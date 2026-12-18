@@ -1,5 +1,8 @@
+import asyncio
+import json
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -12,6 +15,17 @@ from extra_codeowners.service import CODEOWNERS_LOCATIONS, EvaluationService
 ROOT, DIRECTORY, BLOB = (commit_sha(i) for i in range(1, 4))
 POLICY = ".github/extra-codeowners.toml"
 OWNERS = ".github/CODEOWNERS"
+
+
+def policy_root() -> dict[str, Any]:
+    return {
+        "nameWithOwner": "example/.github",
+        "defaultBranchRef": {
+            "prefix": "refs/heads/",
+            "name": "main",
+            "target": {"__typename": "Commit", "oid": BASE, "tree": {"oid": ROOT}},
+        },
+    }
 
 
 def entry(path: str, mode: str = "100644", kind: str = "blob", sha: str = BLOB) -> dict[str, str]:
@@ -37,21 +51,26 @@ async def test_worker_reads_each_repository_tree_once(
     # Verifies XCO-001, XCO-003 and XCO-014. Both repos deliberately return the same Git IDs.
     github = FakeGitHub(changed_path=changed, reviewer_type=reviewer)
     calls: list[str] = []
+    owners_started = asyncio.Event()
 
     async def handle(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path.endswith("/access_tokens"):
             return httpx.Response(201, json=token_response())
-        assert request.method == "GET"
         calls.append(path)
+        if path == "/graphql":
+            assert request.method == "POST"
+            assert json.loads(request.content)["variables"] == {
+                "owner": "example",
+                "name": ".github",
+            }
+            await asyncio.wait_for(owners_started.wait(), timeout=3)
+            return httpx.Response(200, json={"data": {"repository": policy_root()}})
+        assert request.method == "GET"
         _, _, owner, name, *rest = path.split("/")
         repo, endpoint = f"{owner}/{name}", "/".join(rest)
-        if not endpoint:
-            return httpx.Response(200, json={"default_branch": "main"})
-        if endpoint == "git/ref/heads/main":
-            return httpx.Response(
-                200, json={"ref": "refs/heads/main", "object": {"type": "commit", "sha": BASE}}
-            )
+        if endpoint == f"contents/{OWNERS}":
+            owners_started.set()
         if endpoint == f"git/commits/{BASE}":
             return httpx.Response(200, json={"sha": BASE, "tree": {"sha": ROOT}})
         for tree, rows in (
@@ -75,6 +94,7 @@ async def test_worker_reads_each_repository_tree_once(
     finally:
         await client.close()
     assert [check.get("conclusion") for check in github.checks] == [None, outcome]
+    assert calls.count("/graphql") == 1
     for repo in ("example/project", "example/.github"):
         counts = Counter(
             path.removeprefix(f"/repos/{repo}/")
@@ -85,9 +105,110 @@ async def test_worker_reads_each_repository_tree_once(
             path: count
             for path, count in counts.items()
             if path.startswith("git/") and "/heads/" not in path
-        } == {f"git/commits/{BASE}": 1, f"git/trees/{ROOT}": 1, f"git/trees/{DIRECTORY}": 1}
+        } == {
+            **({f"git/commits/{BASE}": 1} if repo == "example/project" else {}),
+            f"git/trees/{ROOT}": 1,
+            f"git/trees/{DIRECTORY}": 1,
+        }
         assert counts[f"contents/{POLICY}"] == 1
         assert counts[f"contents/{OWNERS}"] == int(repo == "example/project")
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("nameWithOwner", "example/other"),
+        ("defaultBranchRef", None),
+        ("defaultBranchRef.prefix", "refs/tags/"),
+        ("defaultBranchRef.name", ""),
+        ("defaultBranchRef.target.__typename", "Tag"),
+        ("defaultBranchRef.target.oid", "short"),
+        ("defaultBranchRef.target.tree", None),
+        ("defaultBranchRef.target.tree.oid", False),
+    ],
+)
+async def test_invalid_policy_root_stops_before_tree_read(
+    private_key: str, field: str, value: object
+) -> None:
+    # Verifies XCO-001, XCO-003 and XCO-014.
+    repo = policy_root()
+    obj = repo
+    *parents, key = field.split(".")
+    for parent in parents:
+        obj = obj[parent]
+    obj[key] = value
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(201, json=token_response())
+        assert request.url.path == "/graphql"
+        return httpx.Response(200, json={"data": {"repository": repo}})
+
+    client = GitHubClient(1, private_key, transport=httpx.MockTransport(handle))
+    try:
+        with pytest.raises(GitHubError):
+            await client.get_regular_file_text(2, "example/.github", POLICY)
+    finally:
+        await client.close()
+
+
+async def test_failed_org_access_drains_target_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Verifies XCO-003. An unavailable organization still blocks an enrolled target.
+    github = FakeGitHub(changed_path="uv.lock")
+    store = migrated_store(f"sqlite:///{tmp_path / 'cancel.db'}")
+    started, stopped = asyncio.Event(), asyncio.Event()
+
+    async def read(*args: Any, **kwargs: Any) -> None:
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+
+    async def unavailable(*args: Any, **kwargs: Any) -> bool:
+        await asyncio.wait_for(started.wait(), timeout=3)
+        return False
+
+    service = EvaluationService(settings(), github, store)  # type: ignore[arg-type]
+    monkeypatch.setattr(service, "_find_codeowners", read)
+    monkeypatch.setattr(github, "installation_includes_repository", unavailable)
+    try:
+        await service.evaluate_job(job(store))
+        assert stopped.is_set()
+        assert github.checks[-1]["conclusion"] == "failure"
+    finally:
+        store.close()
+
+
+async def test_default_policy_tree_is_fresh_and_rejects_symlink(private_key: str) -> None:
+    # Verifies XCO-001 and XCO-014.
+    roots = iter([ROOT, DIRECTORY])
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/access_tokens"):
+            return httpx.Response(201, json=token_response())
+        if path == "/graphql":
+            repo = policy_root()
+            root = next(roots)
+            repo["defaultBranchRef"]["target"].update(
+                oid=commit_sha(8) if root == ROOT else BASE, tree={"oid": root}
+            )
+            return httpx.Response(200, json={"data": {"repository": repo}})
+        tree = path.split("/")[-1]
+        assert tree in (ROOT, DIRECTORY)
+        rows = [] if tree == ROOT else [entry(".github", "120000")]
+        return httpx.Response(200, json={"sha": tree, "truncated": False, "tree": rows})
+
+    client = GitHubClient(1, private_key, transport=httpx.MockTransport(handle))
+    try:
+        assert await client.get_regular_file_text(2, "example/.github", POLICY) is None
+        with pytest.raises(GitHubError, match="regular directories"):
+            await client.get_regular_file_text(2, "example/.github", POLICY)
+    finally:
+        await client.close()
 
 
 async def test_fallback_reuses_only_fully_validated_entries(private_key: str) -> None:

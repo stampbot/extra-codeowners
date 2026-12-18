@@ -1136,6 +1136,13 @@ class EvaluationService:
                 )
             )
 
+        # The target is already pinned. Read it concurrently, but report organization
+        # policy failures first and never leave a sibling request running on return.
+        owners_read = asyncio.create_task(
+            self._find_codeowners(
+                job.installation_id, job.repository_full_name, policy_sha, read_target
+            )
+        )
         try:
             organization = await self._load_organization_policy(
                 job.installation_id,
@@ -1146,10 +1153,11 @@ class EvaluationService:
             return _Assessment(_failure("organization_policy_repository_unavailable", str(error)))
         except (ValidationError, ValueError) as error:
             return _Assessment(_failure("invalid_policy", str(error)))
-
-        codeowners = await self._find_codeowners(
-            job.installation_id, job.repository_full_name, policy_sha, read_target
-        )
+        else:
+            codeowners = await owners_read
+        finally:
+            owners_read.cancel()
+            await asyncio.gather(owners_read, return_exceptions=True)
         if codeowners is None:
             return _Assessment(
                 _failure(
