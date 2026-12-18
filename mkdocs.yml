@@ -78,6 +78,7 @@ nav:
           - Verify merge candidate ancestry: explanation/adrs/2026-11-28-verify-candidates-without-choosing-merge-method.md
           - Allow a required check without a queue: explanation/adrs/2026-11-28-allow-required-pr-head-checks.md
           - Failing results during base refresh: explanation/adrs/2026-12-09-keep-failing-results-on-base-refresh.md
+          - Trust branch listings in one response: explanation/adrs/2026-12-12-trust-branch-listings-in-one-response.md
       - Design comparisons:
           - Bounded reconciliation traces: explanation/design/2026-11-02-bounded-reconciliation-traces.md
           - Merge-queue candidate checks: explanation/design/2026-11-21-merge-queue-candidate-checks.md
@@ -128,6 +129,7 @@ nav:
           - November queue admission and separate candidates: maintainers/evidence/2026-11-27-queue-admission-and-candidates.md
           - November queue merge methods: maintainers/evidence/2026-11-28-queue-merge-methods.md
           - November alpha.6 release validation: maintainers/evidence/2026-11-28-alpha6-release-validation.md
+          - December PR listing base filter: maintainers/evidence/2026-12-12-pull-listing-base-filter.md
       - Respond to dependency audit: how-to/respond-to-dependency-audit.md
       - Rescan a published image: how-to/rescan-published-image.md
       - Test a replacement library in the image: how-to/test-replacement-library.md

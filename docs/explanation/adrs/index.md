@@ -29,6 +29,7 @@ old one.
 | 2026-11-28 | [Verify candidates without choosing the merge method](2026-11-28-verify-candidates-without-choosing-merge-method.md) | Accepted; revises the squash requirement |
 | 2026-11-28 | [Allow a required PR-head check without a merge queue](2026-11-28-allow-required-pr-head-checks.md) | Accepted; revises the queue-only requirement |
 | 2026-12-09 | [Keep a failing result while reassessing a base update](2026-12-09-keep-failing-results-on-base-refresh.md) | Accepted; revises the success-only limit |
+| 2026-12-12 | [Trust a branch's PR listing only when it fits in one response](2026-12-12-trust-branch-listings-in-one-response.md) | Accepted |
 
 These first five were written in October 2026 to record decisions already in
 effect. Their dates come from the commits and pull requests that made each

@@ -80,6 +80,14 @@ class InstalledAuthorityGitHub:
     ) -> bool:
         return True
 
+    async def list_authority_branch_pulls(
+        self, installation_id: int, repository: str, base_ref: str
+    ) -> list[dict[str, Any]] | None:
+        # "One response can't prove it": these fakes model the repository
+        # listing, so a targeted pass reads that. Branch listings have their
+        # own tests in test_authority_branch_listing.py.
+        return None
+
     async def list_authority_pull_page(
         self,
         installation_id: int,

@@ -191,12 +191,15 @@ The endpoint returns Prometheus text format. Extra CODEOWNERS defines these appl
 | `extra_codeowners_reconciliation_seconds` | histogram | Wall-clock duration of a reconciliation attempt, including the explicit `not_elected` outcome for a replica that did not own the scan lease. |
 | `extra_codeowners_reconciliation_last_success_timestamp_seconds` | gauge | Unix timestamp of the most recent complete reconciliation cycle by this process. Partial, idle and failed attempts do not update it. A leader change discards unfinished cycle progress. |
 | `extra_codeowners_reconciliation_unenrolled_skips_total` | counter | PRs omitted from recovery after GitHub confirms both missing policy at the current target-branch commit and no managed check on the head. No labels. |
+| `extra_codeowners_authority_pull_listings_total` | counter | Repository authority attempts, labeled by the PR `listing` each one chose. `branch` read one response per target branch. `repository` read the repository listing without a branch request: the pass covers every branch, names more branches than the configured limit or a branch the filter isn't trusted for, is resuming that listing, or follows a failed attempt. `repository_fallback` started with branch listings, found one it couldn't use, and read the repository listing. An attempt that ends during its branch requests isn't counted. A rate limit, a quota pause, a `401`, `403`, `429` or `5xx` response, a connection error and a read timeout end it there. |
 | `extra_codeowners_trace_exports_total` | counter | Trace exporter batches, labeled by success or failure. A failure does not change the approval decision or worker retry behavior. |
 
 Discovery responses use two disposable per-process cache partitions. Separating
 large discovery pages from small branch references and empty check listings
 prevents page churn from evicting those smaller responses. Both partitions
 have a two-hour idle lifetime; their combined accounted-byte cap is 32 MiB.
+Branch listings for an authority pass aren't cached. Each one is a full
+request, never a conditional one.
 
 The request phases are `authentication`, `semaphore_wait`, `quota_admission`,
 `http`, `quota_accounting`, `retry_wait`, and, for streamed responses, `body`. Ordinary

@@ -460,12 +460,73 @@ read within one repository attempt, including a shared failure if that read
 fails. A later attempt reads the branch again, and
 every final evaluation still fetches fresh evidence.
 
+### Authority discovery listings
+
 Discovery reads open and closed PRs in creation order, one page at a time.
 It checkpoints completed pages and handled observations within an unfinished
 page. A retry can continue without replaying closed history, while changed or
 reopened entries on the unfinished page are reconsidered. Closed history adds
 listing requests. REST does not provide a snapshot, so changes to completed
 pages still rely on direct events and reconciliation.
+
+A pass for specific branches can read branch listings instead: one request
+per branch for the open PRs that target it. It uses them only when each one is
+complete in a single response. Ordinary updates never remove an entry from the
+repository listing, which is why discovery can page it. A branch listing is
+different. Closing or retargeting a PR removes it and can move a later entry
+across a page boundary, where no request sees it. A branch listing longer than
+one response isn't complete evidence.
+
+The pass reads the repository listing without sending a branch request when
+any of these is true:
+
+- It covers every branch, or names more branches than
+  `EXTRA_CODEOWNERS_AUTHORITY_BRANCH_LISTING_MAX_BRANCHES`.
+- A branch name starts with `refs/` or has a character other than an ASCII
+  letter, a digit, `.`, `_`, `/` or `-`. GitHub reads `refs/heads/x` as the
+  branch `x`, and the service doesn't rely on the filter for other characters.
+- An earlier attempt checkpointed a page of the repository listing.
+- An earlier attempt of the pass failed, for any reason. A fault that only
+  branch listings meet then can't hold the repository fence on every retry.
+
+Otherwise it requests the branches in name order and reads the repository
+listing as soon as one of these happens:
+
+- A branch listing holds 100 entries or has pagination links, so it may
+  continue.
+- A response contains a closed PR or one that targets another branch.
+- GitHub answers with a `4xx` error other than `401`, `403` or `429`, or with
+  a response the service can't validate.
+- The same PR appears in two branch listings, because it was retargeted
+  between the requests.
+- The branch listings together hold more than 100 PRs. They count as one final
+  page, and a page holds no more than that.
+
+A failed or incomplete branch listing is never read as "no PRs". These end the
+attempt without reading the repository listing, and the repository fence
+stays:
+
+- a rate limit or a quota pause,
+- a `401`, `403`, `429` or `5xx` response, and
+- a connection error or a read timeout.
+
+After a rate limit or a quota pause, the next attempt requests every branch
+again, because the pass keeps no branch listing between attempts. After the
+others it reads the repository listing. A retry that reads the branch listings
+again skips handled observations, as it does on an unfinished page.
+
+Branch listings are separate requests, not a snapshot. A PR retargeted from
+one listed branch to another between two requests can be missing from both,
+where the repository listing would show it under one of them. A PR opened or
+retargeted into a listed branch after that branch's request is missed too, as
+it is on a completed page. Each relies on its own `pull_request` event and,
+if that event is lost, on reconciliation's timed recheck. The
+[branch-listing decision](adrs/2026-12-12-trust-branch-listings-in-one-response.md)
+gives the reasoning, and the
+[December 12 probe](../maintainers/evidence/2026-12-12-pull-listing-base-filter.md)
+records what a read-only check of one repository showed about GitHub's filter.
+
+### Discovery batches and reconciliation scans
 
 A branch push arriving during a scan records a later branch recheck instead of
 restarting that scan. Completion resets the same job for one batch of those

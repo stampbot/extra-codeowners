@@ -45,6 +45,7 @@ the older results and links newer receipts.
 - [November 27, 2026: queue admission and separate candidate decisions](2026-11-27-queue-admission-and-candidates.md)
 - [November 28, 2026: rebase, merge commit, and squash in the queue](2026-11-28-queue-merge-methods.md)
 - [November 28, 2026: test the published alpha.6 image](2026-11-28-alpha6-release-validation.md)
+- [December 12, 2026: the PR listing's base filter](2026-12-12-pull-listing-base-filter.md)
 
 ## Add a receipt
 

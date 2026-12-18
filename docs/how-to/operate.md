@@ -631,7 +631,7 @@ fan-out and pull-request evaluation have separate lanes, so a retrying fan-out
 cannot starve unrelated pull requests. An evaluation with a relevant authority
 fence still waits to publish. Installation-wide authority work splits into
 repository fences. Each repository has one discovery job, with up to 100 target
-branches sharing its historical PR listing. Overflow broadens the batch to all
+branches sharing one discovery pass. Overflow broadens the batch to all
 bases. The job blocks publication for that repository until discovery finishes,
 even for queued PRs outside the selected branches.
 
@@ -656,6 +656,42 @@ one seen on an earlier page. Changes to completed pages rely on direct events
 and reconciliation.
 Expect extra listing requests in repositories with a large closed history,
 not one request per changed PR.
+
+A push to a branch usually needs fewer listing requests than the repository
+listing has pages. Discovery asks GitHub for the open PRs targeting each
+pushed branch and reads the repository listing only when it
+[can't rely on those branch listings](../explanation/architecture.md#authority-discovery-listings).
+A plainly named branch that no PR targets, such as a PR's own head branch,
+costs one listing request. So does a default branch with fewer than 100 open
+PRs. A branch that 100 or more open PRs target costs that request plus the
+repository listing. Branch requests are never conditional, so each one spends
+quota.
+
+The `listing` label of
+[`extra_codeowners_authority_pull_listings_total`](../reference/http-api.md#get-metrics)
+shows which listing each attempt chose. `branch` counts attempts that used
+branch listings. `repository_fallback` counts attempts that started with
+branch listings and read the repository listing anyway. That happens when:
+
+- 100 or more open PRs target a branch, or its response has pagination links,
+- the listed branches together have more than 100 open PRs,
+- a PR moves between two listed branches during the requests, or
+- GitHub answers a branch request with a `4xx` error or with a response the
+  service can't validate. This also logs `authority_branch_listing_failed`
+  with the repository and an `error_type`. `GitHubListingFilterError` means a
+  response held a PR that the request's filter excludes.
+
+A fallback is safe, because discovery still reads the whole repository
+listing. It costs at least one unconditional request more than a pass that
+never tried. Only the failure is logged; no log line records which listing a
+successful pass used.
+
+`EXTRA_CODEOWNERS_AUTHORITY_BRANCH_LISTING_MAX_BRANCHES` applies to every
+repository the process serves, and the counter has no repository label. If
+`repository_fallback` stays ahead of `branch` over several days, set the limit
+to `0` and restart the service. Both values then stop rising, and every pass
+for specific branches reads the repository listing, including one for a push
+to a branch that no PR targets.
 
 Branch pushes before a scan starts join its batch. Pushes during a scan queue
 one later batch without resetting its progress. Both batches hold at most 100

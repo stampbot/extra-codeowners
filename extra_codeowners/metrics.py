@@ -190,6 +190,11 @@ RECONCILIATION_UNENROLLED_SKIPS = Counter(
     "extra_codeowners_reconciliation_unenrolled_skips_total",
     "PRs with freshly observed policy and managed-check absence omitted from recovery",
 )
+AUTHORITY_PULL_LISTINGS = Counter(
+    "extra_codeowners_authority_pull_listings_total",
+    "Repository authority attempts by the pull request listing they chose",
+    ("listing",),
+)
 TRACE_EXPORTS = Counter(
     "extra_codeowners_trace_exports_total",
     "OpenTelemetry trace export batches by result",
