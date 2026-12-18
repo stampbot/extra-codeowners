@@ -880,6 +880,29 @@ replica minutes later or retry it after a failure. The link carries no GitHub
 payload fields. An unsampled, expired, or recovery-only delivery has no link,
 so logs and durable queue identifiers remain the fallback path.
 
+For a slow review, follow links from the verified delivery to
+`queue.observation` and `worker.evaluation`. The delivery age starts at the
+last linked webhook, even when a later recovery request replaces the queue
+timestamp. A newer direct delivery replaces that link. Each attempt records
+its outcome and age since availability. Compare these ages with the span
+duration to separate waiting from processing. Check events distinguish a
+create, update and unchanged result.
+
+The metrics sampler on each replica reads at most 64 pending interactive
+rows with sampled deliveries, oldest first. It reports the first observation
+and state changes, not every poll. A state starting with `authority.` means
+the database also showed a matching fence. Search `worker.authority` for the
+same opaque `queue.authority_attempt` to see the leased attempt's duration.
+Intersect that span with the review's wait interval; other gates can overlap.
+Unleased fences have no attempt key. The remaining state describes a lease,
+retry backoff, provider pause, pending invalidation or ready work. Local slot
+counts describe only the observing replica, not fleet saturation.
+
+Observations are samples, not a complete timeline. Short waits can fall
+between polls, replicas can observe the same transition, and the authority
+attempt may have started before the review and been sampled out. An absent
+observation never proves the queue was idle.
+
 The normal trace mode records fixed operational attributes. An explicit
 private-metadata mode adds repository and work identifiers for a short,
 access-controlled investigation. Operators should use metrics to select the

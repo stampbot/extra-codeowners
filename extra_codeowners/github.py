@@ -19,7 +19,7 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
-from opentelemetry.trace import Span
+from opentelemetry.trace import Span, get_current_span
 
 from extra_codeowners.api_budget import (
     REQUEST_LANE,
@@ -3124,6 +3124,7 @@ class GitHubClient:
         if details_url is not None:
             payload["details_url"] = details_url
         if skip_if_unchanged and existing is not None and _check_run_matches(existing, payload):
+            get_current_span().add_event("check.unchanged")
             return int(existing["id"])
         if check_id is None:
             payload["head_sha"] = head_sha
@@ -3156,6 +3157,7 @@ class GitHubClient:
             self._validate_blocking_check_response(
                 result, status=payload["status"], external_id=payload["external_id"]
             )
+        get_current_span().add_event("check.created" if check_id is None else "check.updated")
         return result_id
 
     async def list_installations(

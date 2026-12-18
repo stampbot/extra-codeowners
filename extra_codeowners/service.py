@@ -16,6 +16,7 @@ from functools import partial
 from typing import Any, Final, Literal
 
 import structlog
+from opentelemetry.trace import get_current_span
 from pydantic import ValidationError
 
 from extra_codeowners.api_budget import (
@@ -37,6 +38,7 @@ from extra_codeowners.database import (
     JobRequest,
     QueueStore,
     WorkClass,
+    authority_attempt_key,
     normalize_repository_full_name,
     validate_head_sha,
 )
@@ -2360,6 +2362,7 @@ class Worker:
         self.evaluator = evaluator
         self.owner = owner
         self.tracing = tracing or Tracing(enabled=False)
+        self._active_evaluations = 0
 
     def _slot_owner(self, lane: str, slot: int) -> str:
         """Return a distinct durable lease owner for one logical consumer."""
@@ -2375,6 +2378,7 @@ class Worker:
         private_attributes: dict[str, int | str],
         operation: Callable[[], Awaitable[str]],
         producer_trace_context: TrustedTraceContext | None = None,
+        authority_key: str = "",
     ) -> str:
         """Trace and measure one durable attempt without high-cardinality metrics.
 
@@ -2392,12 +2396,15 @@ class Worker:
                     "queue.kind": kind,
                     "queue.work_class": work_class,
                     "queue.producer_trace_linked": producer_trace_context is not None,
+                    **({"queue.authority_attempt": authority_key} if authority_key else {}),
                 },
                 private_attributes=private_attributes,
                 links=(producer_trace_context,) if producer_trace_context is not None else (),
                 root=True,
-            ),
+            ) as attempt_span,
         ):
+            if kind == "evaluation":
+                self._active_evaluations += 1
             try:
                 outcome = await operation()
                 return outcome
@@ -2405,6 +2412,9 @@ class Worker:
                 outcome = "cancelled"
                 raise
             finally:
+                if kind == "evaluation":
+                    self._active_evaluations -= 1
+                attempt_span.set_attribute("queue.outcome", outcome)
                 WORK_ATTEMPTS.labels(kind, work_class, outcome).inc()
                 WORK_ATTEMPT_SECONDS.labels(kind, work_class, outcome).observe(
                     time.perf_counter() - started
@@ -2580,6 +2590,18 @@ class Worker:
         QUEUE_WAIT_SECONDS.labels("evaluation", job.work_class).observe(
             max(0.0, (datetime.now(UTC) - _as_utc(job.available_at)).total_seconds())
         )
+        if job.received_at is not None:
+            span = get_current_span()
+            now = datetime.now(UTC)
+            span.set_attribute(
+                "queue.delivery_age_seconds",
+                max(0.0, (now - _as_utc(job.received_at)).total_seconds()),
+            )
+            span.set_attribute(
+                "queue.available_age_seconds",
+                max(0.0, (now - _as_utc(job.available_at)).total_seconds()),
+            )
+            span.set_attribute("queue.attempt", job.attempts)
         log.info(
             "evaluation_started",
             slot=slot,
@@ -3500,6 +3522,9 @@ class Worker:
                             "queue.generation": job.generation,
                         },
                         operation=partial(self._process_authority, job, owner),
+                        authority_key=authority_attempt_key(
+                            job.id, job.generation, job.attempts, owner
+                        ),
                     )
                     continue
             except asyncio.CancelledError:
@@ -3508,9 +3533,38 @@ class Worker:
                 log.exception("authority_fanout_slot_failed", slot=slot)
             await self._wait_for_work(stop)
 
+    async def _observe_waits(
+        self, previous: set[tuple[str, str, str]]
+    ) -> set[tuple[str, str, str]]:
+        """Emit transitions, not a span per poll. Each replica observes independently."""
+        observed = set()
+        for producer, received, state, blocker in await asyncio.to_thread(
+            self.store.observed_waits
+        ):
+            key = (producer.trace_id, state, blocker)
+            observed.add(key)
+            if key in previous:
+                continue
+            with self.tracing.span("queue.observation", links=(producer,), root=True) as span:
+                span.set_attribute("queue.state", state)
+                span.set_attribute("queue.local_active_evaluations", self._active_evaluations)
+                span.set_attribute(
+                    "queue.local_evaluation_slots",
+                    self.settings.worker_foreground_concurrency
+                    + self.settings.worker_recovery_concurrency,
+                )
+                span.set_attribute(
+                    "queue.delivery_age_seconds",
+                    max(0.0, (datetime.now(UTC) - _as_utc(received)).total_seconds()),
+                )
+                if blocker:
+                    span.set_attribute("queue.authority_attempt", blocker)
+        return observed
+
     async def _sample_metrics(self, stop: asyncio.Event) -> None:
         """Publish cheap queue gauges once per process instead of per worker slot."""
         interval = max(1.0, self.settings.worker_poll_seconds * 10)
+        previous: set[tuple[str, str, str]] = set()
         while not stop.is_set():
             try:
                 QUEUE_DEPTH.set(await asyncio.to_thread(self.store.pending_count))
@@ -3534,6 +3588,8 @@ class Worker:
                     QUEUE_WORK_CLASS_DEPTH.labels(kind, work_class).set(count)
                     age = 0.0 if oldest is None else max(0.0, (now - oldest).total_seconds())
                     QUEUE_WORK_CLASS_OLDEST_AGE_SECONDS.labels(kind, work_class).set(age)
+                if self.tracing.enabled:
+                    previous = await self._observe_waits(previous)
             except asyncio.CancelledError:
                 raise
             except Exception:

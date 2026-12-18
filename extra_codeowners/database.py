@@ -220,6 +220,11 @@ class SchemaMetadata(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+def authority_attempt_key(job_id: int, generation: int, attempts: int, owner: str) -> str:
+    """Join observations to a leased attempt without exporting the worker identity."""
+    return hashlib.sha256(f"{job_id}:{generation}:{attempts}:{owner}".encode()).hexdigest()[:32]
+
+
 class EvaluationJob(Base):
     """Latest requested evaluation for one pull request."""
 
@@ -728,6 +733,7 @@ class ClaimedJob:
     available_at: datetime
     lease_owner: str
     base_ref_hint: str | None = None
+    received_at: datetime | None = None
 
     @property
     def keeps_published_check(self) -> bool:
@@ -2757,6 +2763,7 @@ class QueueStore:
                     head_sha_hint=row.head_sha_hint,
                     base_ref_hint=row.base_ref_hint,
                     last_delivery_id=row.last_delivery_id,
+                    received_at=delivery.received_at if delivery is not None else None,
                     webhook_trace_context=TrustedTraceContext.from_values(
                         delivery.producer_trace_id if delivery is not None else None,
                         delivery.producer_span_id if delivery is not None else None,
@@ -2811,6 +2818,85 @@ class QueueStore:
                     ),
                 )
             return True
+
+    def observed_waits(self) -> list[tuple[TrustedTraceContext, datetime, str, str]]:
+        """Sample pending direct deliveries across replicas, never for admission."""
+        now = utcnow()
+        resetting = exists(
+            select(SharedHeadEpoch.installation_id).where(
+                SharedHeadEpoch.installation_id == EvaluationJob.installation_id,
+                SharedHeadEpoch.repository_full_name == EvaluationJob.repository_full_name,
+                SharedHeadEpoch.head_sha == EvaluationJob.head_sha_hint,
+                SharedHeadEpoch.invalidated_generation < EvaluationJob.shared_head_generation,
+            )
+        )
+        reason = case(
+            (EvaluationJob.lease_until >= now, "leased"),
+            (EvaluationJob.available_at > now, "backoff"),
+            (~self._provider_available_condition(EvaluationJob.installation_id, now), "provider"),
+            (resetting, "invalidation"),
+            else_="ready",
+        )
+        query = (
+            select(
+                WebhookDelivery.producer_trace_id,
+                WebhookDelivery.producer_span_id,
+                WebhookDelivery.producer_trace_flags,
+                WebhookDelivery.received_at,
+                reason,
+                AuthorityJob.id,
+                AuthorityJob.generation,
+                AuthorityJob.attempts,
+                AuthorityJob.lease_owner,
+            )
+            .select_from(EvaluationJob)
+            .join(WebhookDelivery, EvaluationJob.last_delivery_id == WebhookDelivery.delivery_id)
+            .outerjoin(
+                AuthorityJob,
+                and_(
+                    AuthorityJob.installation_id == EvaluationJob.installation_id,
+                    AuthorityJob.scope_key.in_(("*", EvaluationJob.repository_full_name)),
+                    or_(
+                        AuthorityJob.base_ref == "",
+                        AuthorityJob.base_ref == EvaluationJob.base_ref_hint,
+                    ),
+                ),
+            )
+            .where(
+                EvaluationJob.state == "pending",
+                EvaluationJob.work_class == WORK_CLASS_INTERACTIVE,
+                WebhookDelivery.producer_trace_id.is_not(None),
+            )
+            .order_by(WebhookDelivery.received_at, EvaluationJob.id, AuthorityJob.id)
+            .limit(64)
+        )
+        observations = []
+        with self._sessions() as session:
+            for (
+                tid,
+                sid,
+                flags,
+                received,
+                state,
+                key,
+                generation,
+                attempts,
+                owner,
+            ) in session.execute(query):
+                producer = TrustedTraceContext.from_values(tid, sid, flags)
+                if producer is not None:
+                    blocker = (
+                        authority_attempt_key(key, generation, attempts, owner) if owner else ""
+                    )
+                    observations.append(
+                        (
+                            producer,
+                            received,
+                            state if key is None else f"authority.{state}",
+                            blocker,
+                        )
+                    )
+        return observations
 
     @staticmethod
     def _authority_direct_waiter() -> ColumnElement[bool]:
