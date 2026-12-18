@@ -5554,6 +5554,8 @@ async def test_malformed_repository_batch_is_partial_and_later_installations_con
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-repository.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
@@ -5608,6 +5610,8 @@ async def test_malformed_pull_batch_is_partial_and_later_installations_continue(
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-pull-batch.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
@@ -5652,6 +5656,8 @@ async def test_malformed_pull_number_is_partial_and_later_installations_continue
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-pull-number.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
@@ -5706,6 +5712,8 @@ async def test_malformed_pull_head_is_partial_and_later_installations_continue(
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-pull-head.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
