@@ -43,6 +43,27 @@ upgrade_database = migrations.upgrade_database
 pytestmark = pytest.mark.integration
 
 
+def test_branch_fence_across_batches(postgres_store: QueueStore) -> None:
+    # Verifies XCO-009.
+    store = postgres_store
+    store.enqueue_authority(AuthorityRequest(17, "example/project", "x", "push.repository_base"))
+    first = store.claim_authority("one", 60)
+    assert first is not None
+    store.enqueue_authority(AuthorityRequest(17, "example/project", "next", "push.repository_base"))
+    for number, base in enumerate(("x", "next", None, "main"), 1):
+        store.enqueue(JobRequest(17, "example/project", number, "review", base_ref_hint=base))
+    job = store.claim("second", 60)
+    assert job is not None and job.pull_number == 4
+    assert not store.has_blocking_authority(job, "main")
+    assert store.has_blocking_authority(job, "x")
+    assert store.has_blocking_authority(job, "next")
+    assert store.claim("third", 60) is None
+    assert store.complete_authority(first, "one")
+    released = store.claim("third", 60)
+    assert released is not None and released.pull_number == 1
+    assert store.claim("fourth", 60) is None
+
+
 @pytest.mark.parametrize("recheck", [False, True])
 def test_postgres_merge_group_claim_is_exclusive_and_revoked_across_replicas(
     postgres_store: QueueStore, monkeypatch: pytest.MonkeyPatch, recheck: bool

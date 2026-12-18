@@ -79,6 +79,7 @@ nav:
           - Allow a required check without a queue: explanation/adrs/2026-11-28-allow-required-pr-head-checks.md
           - Failing results during base refresh: explanation/adrs/2026-12-09-keep-failing-results-on-base-refresh.md
           - Trust branch listings in one response: explanation/adrs/2026-12-12-trust-branch-listings-in-one-response.md
+          - PR fences by base: explanation/adrs/2026-12-17-scope-pr-fences-by-base.md
       - Design comparisons:
           - Bounded reconciliation traces: explanation/design/2026-11-02-bounded-reconciliation-traces.md
           - Merge-queue candidate checks: explanation/design/2026-11-21-merge-queue-candidate-checks.md

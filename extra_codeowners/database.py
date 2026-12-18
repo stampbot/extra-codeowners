@@ -528,6 +528,28 @@ class AuthorityJob(Base):
     last_error: Mapped[str | None] = mapped_column(String(2000))
 
 
+def _covers_base(base: Any) -> ColumnElement[bool]:
+    """XCO-009: use exact JSON keys, never branch names as paths or patterns."""
+    current = func.json_each(AuthorityJob.target_base_refs).table_valued("key")
+    pending = func.json_each(AuthorityJob.pending_base_refs).table_valued("key")
+    current_keys = select(current.c.key).correlate(AuthorityJob, EvaluationJob)
+    pending_keys = select(pending.c.key).correlate(AuthorityJob, EvaluationJob)
+    return or_(
+        base.is_(None),
+        base == "",
+        AuthorityJob.base_ref == base,
+        and_(
+            AuthorityJob.base_ref == "",
+            or_(
+                AuthorityJob.pending_full_rescan.is_(True),
+                ~exists(current_keys),
+                base.in_(current_keys),
+                base.in_(pending_keys),
+            ),
+        ),
+    )
+
+
 class AuthorityEpoch(Base):
     """Monotonic installation fence for broad authority/identity changes."""
 
@@ -1271,19 +1293,11 @@ class QueueStore:
     def _wake_authority_for_interactive(session: Session, request: JobRequest) -> None:
         """Wake covering fences for direct events and internal revocation retries."""
         if request.work_class == WORK_CLASS_INTERACTIVE:
-            branch_match = (
-                AuthorityJob.base_ref == request.base_ref_hint
-                if request.base_ref_hint is not None
-                else false()
-            )
             base_scope = or_(
                 AuthorityJob.scope_key == "*",
                 and_(
                     AuthorityJob.scope_key == request.repository_full_name,
-                    or_(
-                        AuthorityJob.base_ref == "",
-                        branch_match,
-                    ),
+                    _covers_base(literal(request.base_ref_hint, type_=String)),
                 ),
             )
             session.execute(
@@ -2302,7 +2316,7 @@ class QueueStore:
                     .where(
                         AuthorityJob.installation_id == job.installation_id,
                         AuthorityJob.scope_key.in_(("*", job.repository_full_name)),
-                        AuthorityJob.base_ref.in_(("", base_ref)),
+                        or_(AuthorityJob.scope_key == "*", _covers_base(literal(base_ref))),
                     )
                     .limit(1)
                 )
@@ -2676,13 +2690,7 @@ class QueueStore:
                                 AuthorityJob.scope_key == "*",
                                 and_(
                                     AuthorityJob.scope_key == EvaluationJob.repository_full_name,
-                                    or_(
-                                        AuthorityJob.base_ref == "",
-                                        and_(
-                                            EvaluationJob.base_ref_hint.is_not(None),
-                                            AuthorityJob.base_ref == EvaluationJob.base_ref_hint,
-                                        ),
-                                    ),
+                                    _covers_base(EvaluationJob.base_ref_hint),
                                 ),
                             ),
                         )
@@ -2856,10 +2864,7 @@ class QueueStore:
                 and_(
                     AuthorityJob.installation_id == EvaluationJob.installation_id,
                     AuthorityJob.scope_key.in_(("*", EvaluationJob.repository_full_name)),
-                    or_(
-                        AuthorityJob.base_ref == "",
-                        AuthorityJob.base_ref == EvaluationJob.base_ref_hint,
-                    ),
+                    or_(AuthorityJob.scope_key == "*", _covers_base(EvaluationJob.base_ref_hint)),
                 ),
             )
             .where(
@@ -2907,13 +2912,7 @@ class QueueStore:
                     AuthorityJob.scope_key == "*",
                     and_(
                         EvaluationJob.repository_full_name == AuthorityJob.scope_key,
-                        or_(
-                            AuthorityJob.base_ref == "",
-                            and_(
-                                EvaluationJob.base_ref_hint.is_not(None),
-                                AuthorityJob.base_ref == EvaluationJob.base_ref_hint,
-                            ),
-                        ),
+                        _covers_base(EvaluationJob.base_ref_hint),
                     ),
                 ),
                 EvaluationJob.state == "pending",
