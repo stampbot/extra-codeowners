@@ -205,8 +205,10 @@ Each repository has one discovery job. Up to 100 target branches share its PR
 listing, rather than each repeating the same closed history. More branches
 broaden the batch to cover every base. A contributor can make reevaluation
 broader, but cannot grow that queue without limit or make the work disappear.
-The shared job conservatively blocks publication for the whole repository,
-including queued PRs outside its selected branches, until discovery finishes.
+The [branch fence](adrs/2026-12-17-scope-pr-fences-by-base.md) covers the
+current and pending batches. A push to `release` doesn't delay a PR against
+`main` unless another push queued `main` too. Installation work, a full scan
+in either batch or an unknown target keeps all PRs in scope waiting.
 
 A base-branch push still creates this discovery fence. Fan-out compares fresh
 base-side inputs with the confirmed head's successful audit: parsed policy,
@@ -530,7 +532,7 @@ records what a read-only check of one repository showed about GitHub's filter.
 
 A branch push arriving during a scan records a later branch recheck instead of
 restarting that scan. Completion resets the same job for one batch of those
-branches, without removing the repository fence between passes. Each of the
+branches, keeping those branches fenced between passes. Each of the
 current and next batches holds up to 100 branches; overflow schedules one more
 full scan after the current one finishes.
 Repeated pushes cannot erase the current scan's progress. Repeated events for
@@ -553,8 +555,7 @@ from PR discovery, so a quota pause doesn't replay its completed prefix.
 A reserve pause retains the repository fence without promoting unenrolled PRs
 to foreground work or imposing provider backpressure. A direct webhook or
 promoted revocation retry wakes its installation-wide and shared repository
-fences. The repository batch wakes even if the PR's base hint is unknown or
-outside its selected branches, because it blocks publication for that repository.
+fences when they cover the target branch or the target is unknown.
 A persisted base-branch hint controls scheduling, not authorization;
 publication always checks the fresh base branch. Those attempts can use the reserve to clear
 the fence before evaluation publishes. The wakeup and deferral check use the

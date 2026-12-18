@@ -1,8 +1,8 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:93034db3-ed4d-5911-a29d-bad7cb2214e0",
+  "@id": "urn:uuid:5689d308-7b38-5772-8ef3-02a60e7a9a84",
   "author": "Extra CODEOWNERS maintainers",
-  "last_updated": "2026-12-18T03:09:49Z",
+  "last_updated": "2026-12-18T03:11:27Z",
   "role": "VEX document producer",
   "statements": [
     {
@@ -1430,9 +1430,9 @@
       }
     }
   ],
-  "timestamp": "2026-12-18T03:09:49Z",
+  "timestamp": "2026-12-18T03:11:27Z",
   "tooling": "Vexcalibur + Extra CODEOWNERS runtime binding",
-  "version": 77,
+  "version": 78,
   "x_extra_codeowners_runtime": {
     "files": {
       ".dockerignore": "3f9dc9d3a79fe3085f25de88403b5563ad5c7fa7010bef94c5e55f24bd3cf691",
@@ -1462,7 +1462,7 @@
       "extra_codeowners/build_identity.py": "5c3b38f087460fca37660ddeaa8a004d05348f8c947c04fc2444739ab7896968",
       "extra_codeowners/cli.py": "46d1bfc7b91c68647597f096d1f09d78230057bddc27a9fc6a51d527e5fddd44",
       "extra_codeowners/codeowners.py": "c7946da97e93bced729fffeb44c88319ce46683758631ef822c2b67bda1bef56",
-      "extra_codeowners/database.py": "99f0cb22cf47a179a8c26304a60a056cb41e765e0bf4dae9b1778e96f93e92b7",
+      "extra_codeowners/database.py": "07adec6dbde26f4264221f8ccf6eba42e9b60ef0e930cfd9ce547c75b87f2909",
       "extra_codeowners/database_audit.py": "d93222ffcbccafeaf5a9fca1766cae07c4e2c0d1d4f6e1eaaae74b7756f0707c",
       "extra_codeowners/database_metadata.py": "1ca6342aa8235d1a16f20ed0c358d7a335e94f49b483369d86d866f90844d830",
       "extra_codeowners/database_schema.py": "8e20e3d58085cf7804b1e0ef84e0ba52bb1519f017d50429986aee16419cd130",
@@ -1510,7 +1510,7 @@
       "tools/source_recipes/wheel-supplement-protobuf-7.35.1.json": "5b407c288cf74e090f4934113f9bb6f7907a37d6ccbb228321bedb0612b03c8f",
       "uv.lock": "20a1ab5998f86fe814a7af44299a8ff6fb01de073d6456625e296f30f8b94d0f"
     },
-    "review": "Reviewed queue tracing and per-claim random identifiers. The worker uses the system random source for opaque lease identifiers; no new native library callers, subprocesses, certificate paths, network protocols or account-management calls. Existing package assessments still apply.",
+    "review": "Reviewed the branch fence SQL for claim, publication, wakeup and diagnostic observations. It uses existing SQLAlchemy JSON functions and bound branch keys only. Prior queue trace and lease nonce changes introduce no new privileged commands, native dependencies, certificate paths or transport protocols. Prior package assessments apply.",
     "schema_version": 1
   }
 }

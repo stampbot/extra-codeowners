@@ -743,7 +743,24 @@ async def test_allowed_application_approval_satisfies_owned_lockfile(
     parser.assert_called_once()
 
 
-# Verifies XCO-014.
+@pytest.mark.asyncio
+async def test_unrelated_push_allows_publication(tmp_path: Path) -> None:
+    # Verifies XCO-009.
+    store = migrated_store(f"sqlite:///{tmp_path / 'unrelated.db'}")
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "other", "push.repository_base"))
+    store.enqueue(JobRequest(2, "example/project", 3, "review", HEAD, base_ref_hint="main"))
+    reset = store.claim_shared_head_invalidation("reset", 60)
+    assert reset and store.complete_shared_head_invalidation(reset)
+    claimed = store.claim("foreground", 60, require_shared_head_ready=True)
+    assert claimed is not None
+    github = FakeGitHub(changed_path="uv.lock")
+    service = EvaluationService(settings(), github, store)  # type: ignore[arg-type]
+    assert await service.evaluate_job(claimed)
+    assert github.checks[-1]["conclusion"] == "success"
+    assert store.has_blocking_authority(claimed, "other")
+
+
+# Verifies XCO-009 and XCO-014.
 @pytest.mark.asyncio
 async def test_fresh_pull_base_ref_replaces_stale_scheduling_hint(tmp_path: Path) -> None:
     store = migrated_store(f"sqlite:///{tmp_path / 'fresh-base-hint.db'}")
@@ -759,12 +776,11 @@ async def test_fresh_pull_base_ref_replaces_stale_scheduling_hint(tmp_path: Path
     )
     invalidation = store.claim_shared_head_invalidation("hint-setup", 60)
     assert invalidation is not None and store.complete_shared_head_invalidation(invalidation)
+    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
     claimed = store.claim("hint-worker", 60)
     assert claimed is not None and claimed.base_ref_hint == "release"
 
-    # An authority event can arrive after the evaluation is claimed. The fresh
-    # base still replaces its stale hint before that new shared fence blocks it.
-    store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
+    # The hint allowed the claim, but the actual target must still block publication.
     with store.session() as session:
         authority = session.scalar(select(AuthorityJob))
         assert authority is not None
@@ -788,7 +804,7 @@ async def test_fresh_pull_base_ref_replaces_stale_scheduling_hint(tmp_path: Path
             available_at = available_at.replace(tzinfo=UTC)
         assert available_at <= utcnow()
     assert store.has_blocking_authority(claimed, "main")
-    assert store.has_blocking_authority(claimed, "release")
+    assert not store.has_blocking_authority(claimed, "release")
 
 
 async def _claim_recovery_job(store: QueueStore, head_sha: str) -> ClaimedJob:
@@ -5538,6 +5554,8 @@ async def test_malformed_repository_batch_is_partial_and_later_installations_con
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-repository.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
@@ -5592,6 +5610,8 @@ async def test_malformed_pull_batch_is_partial_and_later_installations_continue(
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-pull-batch.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
@@ -5636,6 +5656,8 @@ async def test_malformed_pull_number_is_partial_and_later_installations_continue
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-pull-number.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 
@@ -5690,6 +5712,8 @@ async def test_malformed_pull_head_is_partial_and_later_installations_continue(
     )
     store = migrated_store(f"sqlite:///{tmp_path / 'reconcile-invalid-pull-head.db'}")
     reconciler = Reconciler(settings(), github, store, "reconciler")  # type: ignore[arg-type]
+    # Payload validation shouldn't depend on how long the healthy installation takes.
+    reconciler._cadence._clock = lambda: 0.0
     logger = MagicMock()
     monkeypatch.setattr(service_module, "log", logger)
 

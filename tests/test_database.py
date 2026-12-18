@@ -2022,7 +2022,8 @@ def test_stale_repository_claim_cannot_consume_pending_base_followups(
     }
 
 
-def test_branch_batch_conservatively_fences_its_repository(tmp_path: Path) -> None:
+def test_branch_batch_fences_only_its_targets(tmp_path: Path) -> None:
+    # Verifies XCO-009.
     store = make_store(tmp_path)
     store.enqueue(request())
     claimed = store.claim("worker", 60)
@@ -2031,7 +2032,7 @@ def test_branch_batch_conservatively_fences_its_repository(tmp_path: Path) -> No
     store.accept_delivery("base", "push", authority_request())
 
     assert store.has_blocking_authority(claimed, "main") is True
-    assert store.has_blocking_authority(claimed, "release") is True
+    assert store.has_blocking_authority(claimed, "release") is False
 
     installation_scope = AuthorityRequest(
         installation_id=17,
@@ -2217,7 +2218,16 @@ def test_direct_event_prioritizes_its_authority_fence(tmp_path: Path, prioritize
                 ("*", "install-main"),
             },
         ),
-        (None, {("example/project", ""), ("*", ""), ("*", "install-main")}),
+        (
+            None,
+            {
+                ("example/project", ""),
+                ("example/project", "main"),
+                ("example/project", "release"),
+                ("*", ""),
+                ("*", "install-main"),
+            },
+        ),
     ],
 )
 def test_direct_event_wakes_only_covering_base_authority_rows(
