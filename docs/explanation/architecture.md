@@ -900,8 +900,9 @@ For a slow review, follow links from the verified delivery to
 last linked webhook, even when a later recovery request replaces the queue
 timestamp. A newer direct delivery replaces that link. Each attempt records
 its outcome and age since availability. Compare these ages with the span
-duration to separate waiting from processing. Check events distinguish a
-create, update and unchanged result.
+duration to separate waiting from processing. Check events distinguish
+creation, updates, cancellations and unchanged results. A `check.skipped.*`
+event gives the reason for a skip, such as `check.skipped.unenrolled`.
 
 The metrics sampler on each replica reads at most 64 pending interactive
 rows with sampled deliveries, oldest first. It reports the first observation

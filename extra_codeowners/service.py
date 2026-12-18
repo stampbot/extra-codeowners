@@ -736,6 +736,7 @@ class EvaluationService:
                 state_value == "open" and associated_sha == head_sha
                 for state_value, associated_sha in current_associated.values()
             ):
+                get_current_span().add_event("check.skipped.shared_open_head")
                 return
             check_run_id = await self.github.existing_check_run_id(
                 job.installation_id,
@@ -744,12 +745,14 @@ class EvaluationService:
                 self.settings.check_name,
             )
             if check_run_id is None:
+                get_current_span().add_event("check.skipped.closed_missing")
                 return
             if await self.github.check_run_is_completed(
                 job.installation_id,
                 job.repository_full_name,
                 check_run_id,
             ):
+                get_current_span().add_event("check.skipped.closed_completed")
                 return
             await self.github.complete_check_run(
                 job.installation_id,
@@ -764,6 +767,7 @@ class EvaluationService:
                 details_url=details_url,
                 external_id=f"{job.repository_full_name}#{job.pull_number}@{head_sha}",
             )
+            get_current_span().add_event("check.cancelled")
 
     async def _find_codeowners(
         self,
@@ -1823,6 +1827,7 @@ class EvaluationService:
                     canonical_repository=canonical_repository,
                     pull_number=job.pull_number,
                 )
+                get_current_span().add_event("check.skipped.repository_alias")
                 return True
             head_sha = _required_string(head.get("sha"), "pull_request.head.sha")
             base_sha = _required_string(base.get("sha"), "pull_request.base.sha")
@@ -1884,6 +1889,7 @@ class EvaluationService:
                     )
                     is None
                 ):
+                    get_current_span().add_event("check.skipped.unenrolled")
                     return True
             details_url = pull.get("html_url") if isinstance(pull.get("html_url"), str) else None
             external_id = f"{job.repository_full_name}#{job.pull_number}@{head_sha}"

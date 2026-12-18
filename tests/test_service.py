@@ -992,7 +992,18 @@ async def test_unenrolled_recovery_uses_five_reads_without_shared_head_discovery
         assert store.complete_shared_head_invalidation(invalidation)
         claimed = store.claim("worker", 60, require_shared_head_ready=True)
         assert claimed is not None
-        await service.evaluate_job(claimed)
+        exporter = InMemorySpanExporter()
+        tracing = Tracing(
+            enabled=True,
+            endpoint="http://example.test",
+            sample_ratio=1,
+            processor=SimpleSpanProcessor(exporter),
+        )
+        with tracing.span("worker.evaluation", root=True):
+            await service.evaluate_job(claimed)
+        tracing.shutdown()
+        [attempt] = exporter.get_finished_spans()
+        assert [event.name for event in attempt.events] == ["check.skipped.unenrolled"]
         assert store.complete(claimed, claimed.lease_owner)
         assert store.pending_count() == 0
         assert not store.enqueue_reconciliation_if_due(request, 900)
