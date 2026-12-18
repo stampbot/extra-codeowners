@@ -372,6 +372,20 @@ a recovery-latency guarantee. A repository without an immutable ID cannot be
 skipped; if any pending repository lacks one, cooperative yielding is disabled
 for that attempt. Discovery still runs.
 
+Most open PRs in an installation may belong to repositories that don't use
+the App. Under the [recovery exception](adrs/2026-12-17-skip-unchanged-unenrolled-pulls.md),
+when a scan finds no policy on the base commit and no managed
+check on the head, the next scan can skip those two lookups. It still
+checks installation membership, lists open PRs and resolves the target
+branch. The installation, repository ID and name, PR number, target branch
+and both commits must match. Two open PRs sharing a head need fresh reads.
+
+The leader keeps at most 16,384 such observations in memory. They expire
+after one PR recheck interval or 15 minutes, whichever comes first. Hits
+don't extend that deadline. A check created through another PR between
+scans might therefore go unnoticed until a fresh lookup. Webhooks and
+authority discovery don't use these observations. They never grant approval.
+
 The reconciler compares GitHub's current head with the durable completion record for that
 pull request. A head that changed since the last successful evaluation is
 queued immediately, because that is the missed-`synchronize`-webhook case. An
@@ -886,8 +900,9 @@ For a slow review, follow links from the verified delivery to
 last linked webhook, even when a later recovery request replaces the queue
 timestamp. A newer direct delivery replaces that link. Each attempt records
 its outcome and age since availability. Compare these ages with the span
-duration to separate waiting from processing. Check events distinguish a
-create, update and unchanged result.
+duration to separate waiting from processing. Check events distinguish
+creation, updates, cancellations and unchanged results. A `check.skipped.*`
+event gives the reason for a skip, such as `check.skipped.unenrolled`.
 
 The metrics sampler on each replica reads at most 64 pending interactive
 rows with sampled deliveries, oldest first. It reports the first observation

@@ -8,7 +8,7 @@ import json
 import math
 import secrets
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import dataclass, replace
@@ -84,6 +84,7 @@ from extra_codeowners.metrics import (
     QUEUE_WORK_CLASS_OLDEST_AGE_SECONDS,
     RECONCILIATION_LAST_SUCCESS,
     RECONCILIATION_SECONDS,
+    RECONCILIATION_UNENROLLED_HITS,
     RECONCILIATION_UNENROLLED_SKIPS,
     RECONCILIATIONS,
     SHARED_HEAD_INVALIDATION_DEPTH,
@@ -735,6 +736,7 @@ class EvaluationService:
                 state_value == "open" and associated_sha == head_sha
                 for state_value, associated_sha in current_associated.values()
             ):
+                get_current_span().add_event("check.skipped.shared_open_head")
                 return
             check_run_id = await self.github.existing_check_run_id(
                 job.installation_id,
@@ -743,12 +745,14 @@ class EvaluationService:
                 self.settings.check_name,
             )
             if check_run_id is None:
+                get_current_span().add_event("check.skipped.closed_missing")
                 return
             if await self.github.check_run_is_completed(
                 job.installation_id,
                 job.repository_full_name,
                 check_run_id,
             ):
+                get_current_span().add_event("check.skipped.closed_completed")
                 return
             await self.github.complete_check_run(
                 job.installation_id,
@@ -763,6 +767,7 @@ class EvaluationService:
                 details_url=details_url,
                 external_id=f"{job.repository_full_name}#{job.pull_number}@{head_sha}",
             )
+            get_current_span().add_event("check.cancelled")
 
     async def _find_codeowners(
         self,
@@ -1822,6 +1827,7 @@ class EvaluationService:
                     canonical_repository=canonical_repository,
                     pull_number=job.pull_number,
                 )
+                get_current_span().add_event("check.skipped.repository_alias")
                 return True
             head_sha = _required_string(head.get("sha"), "pull_request.head.sha")
             base_sha = _required_string(base.get("sha"), "pull_request.base.sha")
@@ -1883,6 +1889,7 @@ class EvaluationService:
                     )
                     is None
                 ):
+                    get_current_span().add_event("check.skipped.unenrolled")
                     return True
             details_url = pull.get("html_url") if isinstance(pull.get("html_url"), str) else None
             external_id = f"{job.repository_full_name}#{job.pull_number}@{head_sha}"
@@ -3686,11 +3693,15 @@ class Reconciler:
         self.tracing = tracing or Tracing(enabled=False)
         self._cadence = ReconciliationCadence()
         self._sweeps = ReconciliationSweeps()
+        self._absent: OrderedDict[tuple[int, str, int], tuple[int, str, str, str, float]] = (
+            OrderedDict()
+        )
         self._work_clock = time.monotonic
 
     def _reset_advisory_state(self) -> None:
         self._cadence.reset()
         self._sweeps.reset()
+        self._absent.clear()
 
     @asynccontextmanager
     async def _provider_observation_guard(self) -> AsyncIterator[list[Exception]]:
@@ -3714,12 +3725,18 @@ class Reconciler:
         stop: asyncio.Event,
         *,
         observation_failures: list[Exception],
+        identities: dict[str, int],
     ) -> AsyncGenerator[_DiscoveredPull, None]:
         """Observe provider limits even if the ordered consumer discards this reader."""
         try:
             async with aclosing(
                 self._read_repository(
-                    installation_id, full_name, partial_repository, partial_number, stop
+                    installation_id,
+                    full_name,
+                    partial_repository,
+                    partial_number,
+                    stop,
+                    repository_id=identities.get(full_name.lower()),
                 )
             ) as stream:
                 async for pull in stream:
@@ -3760,11 +3777,15 @@ class Reconciler:
         partial_repository: str,
         partial_number: int,
         stop: asyncio.Event,
+        *,
+        repository_id: int | None,
     ) -> AsyncGenerator[_DiscoveredPull, None]:
         """Fetch discovery evidence without mutating queue or cursor state."""
         observed_at = datetime.now(UTC)
         records = await self.github.list_open_pulls(installation_id, full_name, stop=stop)
         pulls = _reconciliation_pulls(records)
+        duplicates = Counter(head for _, head in pulls)
+        revisions: dict[str, str] = {}
         policies: dict[str, bool] = {}
         for (number, head_sha), record in sorted(
             zip(pulls, records, strict=True), key=lambda item: item[0][0]
@@ -3776,13 +3797,36 @@ class Reconciler:
             base = record.get("base")
             base_ref = base.get("ref") if isinstance(base, dict) else None
             unenrolled = False
+            key = (installation_id, full_name.lower(), number)
+            prior = self._absent.pop(key, None)
             # Missing discovery fields cannot establish absence of policy.
             if isinstance(base_ref, str) and base_ref:
-                if base_ref not in policies:
+                if base_ref not in revisions:
                     try:
-                        revision = await self.github.get_branch_head(
+                        revisions[base_ref] = await self.github.get_branch_head(
                             installation_id, full_name, base_ref, stop=stop
                         )
+                    except (GitHubRateLimitError, GitHubOperationStoppedError):
+                        raise
+                    except GitHubError:
+                        revisions[base_ref] = ""
+                revision = revisions[base_ref]
+                now = self._work_clock()
+                cacheable = (
+                    repository_id is not None and duplicates[head_sha] == 1 and bool(revision)
+                )
+                if (
+                    cacheable
+                    and prior
+                    and prior[:4] == (repository_id, base_ref, revision, head_sha)
+                    and now < prior[4]
+                    and not policies.get(base_ref, False)
+                ):
+                    self._absent[key] = prior
+                    RECONCILIATION_UNENROLLED_HITS.inc()
+                    unenrolled = True
+                elif revision and base_ref not in policies:
+                    try:
                         policies[base_ref] = (
                             await self.github.get_file_text(
                                 installation_id, full_name, self.settings.policy_path, ref=revision
@@ -3793,10 +3837,20 @@ class Reconciler:
                         raise
                     except GitHubError:
                         policies[base_ref] = True
-                if not policies[base_ref]:
+                if not unenrolled and not policies.get(base_ref, True):
                     unenrolled = not await self.github.has_reconciliation_check(
                         installation_id, full_name, head_sha, self.settings.check_name, stop=stop
                     )
+                    if unenrolled and cacheable and repository_id is not None:
+                        self._absent[key] = (
+                            repository_id,
+                            base_ref,
+                            revision,
+                            head_sha,
+                            now + min(900, self.settings.reconcile_recheck_seconds),
+                        )
+                        if len(self._absent) > 16384:
+                            self._absent.popitem(last=False)
             yield _DiscoveredPull(
                 number,
                 head_sha,
@@ -3997,6 +4051,10 @@ class Reconciler:
         if interrupted():
             return interruption_outcome()
         installations = _reconciliation_installations(installation_records)
+        active = {item for item, suspended in installations if not suspended}
+        for key in tuple(self._absent):
+            if key[0] not in active:
+                del self._absent[key]
         due = self._cadence.begin(
             installation_id for installation_id, suspended in installations if not suspended
         )
@@ -4051,6 +4109,9 @@ class Reconciler:
                         "archived"
                     ] and not self.settings.is_organization_config_repository(record["full_name"]):
                         identities[record["full_name"].lower()] = repository_id
+                for key in tuple(self._absent):
+                    if key[0] == installation_id and identities.get(key[1]) != self._absent[key][0]:
+                        del self._absent[key]
                 completed_routes = self._sweeps.begin(
                     installation_id,
                     identities,
@@ -4099,6 +4160,7 @@ class Reconciler:
                             partial_number=partial_number,
                             stop=request_stop,
                             observation_failures=observation_failures,
+                            identities=identities,
                         ),
                         slots=slots,
                     ) as discoveries,

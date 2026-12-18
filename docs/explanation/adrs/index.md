@@ -17,7 +17,7 @@ old one.
 | 2026-08-17 | [Build the runtime image on Debian slim](2026-08-17-debian-slim-runtime.md) | Accepted |
 | 2026-08-17 | [Release every main commit from its CI run](2026-08-17-release-from-main-ci.md) | Accepted; [major-alpha exception](2026-11-23-start-a-new-major-alpha-line.md) |
 | 2026-10-11 | [Keep the published result on a scheduled recheck](2026-10-11-keep-results-on-scheduled-rechecks.md) | Accepted |
-| 2026-11-02 | [Bound discovery optimizations without weakening evidence](2026-11-02-bounded-discovery-optimizations.md) | Accepted |
+| 2026-11-02 | [Bound discovery optimizations without weakening evidence](2026-11-02-bounded-discovery-optimizations.md) | Superseded |
 | 2026-11-05 | [Link bounded request traces to a reconciliation summary](2026-11-05-linked-reconciliation-traces.md) | Accepted |
 | 2026-11-05 | [Reuse authenticated, version-matched Debian sources](2026-11-05-reuse-authenticated-debian-sources.md) | Accepted |
 | 2026-11-11 | [Retry due installations without replaying healthy scans](2026-11-11-installation-retry-cadence.md) | Accepted |
@@ -31,6 +31,7 @@ old one.
 | 2026-12-09 | [Keep a failing result while reassessing a base update](2026-12-09-keep-failing-results-on-base-refresh.md) | Accepted; revises the success-only limit |
 | 2026-12-12 | [Trust a branch's PR listing only when it fits in one response](2026-12-12-trust-branch-listings-in-one-response.md) | Accepted |
 | 2026-12-17 | [Wait for discovery on the PR's target branch](2026-12-17-scope-pr-fences-by-base.md) | Accepted |
+| 2026-12-17 | [Skip repeat probes for unchanged, unenrolled PRs](2026-12-17-skip-unchanged-unenrolled-pulls.md) | Accepted |
 
 These first five were written in October 2026 to record decisions already in
 effect. Their dates come from the commits and pull requests that made each

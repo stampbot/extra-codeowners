@@ -1,8 +1,8 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:5689d308-7b38-5772-8ef3-02a60e7a9a84",
+  "@id": "urn:uuid:fb14ae94-835d-5aad-95c5-773754cea8b4",
   "author": "Extra CODEOWNERS maintainers",
-  "last_updated": "2026-12-18T03:11:27Z",
+  "last_updated": "2026-12-18T03:56:58Z",
   "role": "VEX document producer",
   "statements": [
     {
@@ -1430,9 +1430,9 @@
       }
     }
   ],
-  "timestamp": "2026-12-18T03:11:27Z",
+  "timestamp": "2026-12-18T03:56:58Z",
   "tooling": "Vexcalibur + Extra CODEOWNERS runtime binding",
-  "version": 78,
+  "version": 80,
   "x_extra_codeowners_runtime": {
     "files": {
       ".dockerignore": "3f9dc9d3a79fe3085f25de88403b5563ad5c7fa7010bef94c5e55f24bd3cf691",
@@ -1476,7 +1476,7 @@
       "extra_codeowners/merge_group_worker.py": "481b4c161fb6681ac0629ce2e344a58d3f1c1611bac6d7720570446555a01c21",
       "extra_codeowners/merge_queue.py": "d90b41cb299f847ba13eb51817d36256b96fdd74d437f3a3a4181992c30d05cd",
       "extra_codeowners/merge_queue_paths.py": "3d58f4716fac996fdfd995e37e7987d26f7b3cdf2d17d4af73f029735c8c33f6",
-      "extra_codeowners/metrics.py": "2df7440a88b5eaa5c183a827a36b5d96b40c90be26ffec72322ea72410084407",
+      "extra_codeowners/metrics.py": "9db2c518f03967e3f10ed1ef6c4967675df96c576322bb5abcc93c7f128f863e",
       "extra_codeowners/migrations.py": "ceb9536b08ae7e37c36adf2d8e505d9e833dc57dc8332e45faf14a44317f3111",
       "extra_codeowners/models.py": "dea5b482c3c6228321b577e8d1916b9e1298d4248add5b0a4544982668ea0b60",
       "extra_codeowners/ordered_prefetch.py": "44c1e7383f94916e6d6c8da13976605440cb771c0b79e1c444c540bf6c14149a",
@@ -1487,7 +1487,7 @@
       "extra_codeowners/reconciliation_sweep.py": "075cedff6f789a39b4171d2a49eb461ccffdf3fb546183fa421af588f0443d9c",
       "extra_codeowners/reconciliation_tracing.py": "08913d5ea401021de36ebc6326ded4bf4378a9ba300a7602e818e39934636413",
       "extra_codeowners/request_timing.py": "7c53fcfdec4b8a5b1cf3427c8bd354b76bc6f255ac7374540a6cae0886a48c19",
-      "extra_codeowners/service.py": "f21b470d19185475e433662fce5693f89f112d7e7679162024b1052296250781",
+      "extra_codeowners/service.py": "b1e357d3dbdf79b19dc0c5159c6a90aa899ff465a4d189b2521ff3190074edbe",
       "extra_codeowners/settings.py": "0a83dfd58cf0a53df3640b07667943b0136ab693efd38e9bd00954192f47a3d2",
       "extra_codeowners/trace_context.py": "f79ca91baa1dd615c80546c66a6b370ba78ec7106dece3feb201d10250078532",
       "extra_codeowners/tracing.py": "49641dd6cb9b5b6da1e6026b90925a73eb3112d13a069afd202e741d261f76f9",
@@ -1510,7 +1510,7 @@
       "tools/source_recipes/wheel-supplement-protobuf-7.35.1.json": "5b407c288cf74e090f4934113f9bb6f7907a37d6ccbb228321bedb0612b03c8f",
       "uv.lock": "20a1ab5998f86fe814a7af44299a8ff6fb01de073d6456625e296f30f8b94d0f"
     },
-    "review": "Reviewed the branch fence SQL for claim, publication, wakeup and diagnostic observations. It uses existing SQLAlchemy JSON functions and bound branch keys only. Prior queue trace and lease nonce changes introduce no new privileged commands, native dependencies, certificate paths or transport protocols. Prior package assessments apply.",
+    "review": "Bounded negative discovery and fixed check event names only change scheduling and telemetry. Authorization uses fresh evidence. No added dependencies, subprocesses, privileged tools, native callers, certificate paths or cryptographic operations. Earlier package-specific assessments still apply.",
     "schema_version": 1
   }
 }

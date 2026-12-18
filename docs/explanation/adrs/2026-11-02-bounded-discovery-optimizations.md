@@ -5,7 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Date | 2026-11-02 |
-| Status | Accepted |
+| Status | Superseded |
+| Superseded by | [Skip repeat probes for unchanged, unenrolled PRs](2026-12-17-skip-unchanged-unenrolled-pulls.md) |
 | Owner | Maintainers |
 | Author | Extra CODEOWNERS contributors |
 | Scope | Local discovery reuse and transient read retries. This does not change approval policy, publication fences or the production enforcement contract. |

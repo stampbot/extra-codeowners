@@ -190,7 +190,8 @@ The endpoint returns Prometheus text format. Extra CODEOWNERS defines these appl
 | `extra_codeowners_reconciliations_total` | counter | Reconciliation outcomes, labeled with `result="success"`, `result="partial"`, `result="idle"`, or `result="failure"`. Success means every current active installation completed a scan within this leader's cycle, possibly across several attempts. An elected attempt with no due installation is idle. A process that observes another lease owner does not increment the counter. An open provider circuit records a partial result; an election error counts as a failure. |
 | `extra_codeowners_reconciliation_seconds` | histogram | Wall-clock duration of a reconciliation attempt, including the explicit `not_elected` outcome for a replica that did not own the scan lease. |
 | `extra_codeowners_reconciliation_last_success_timestamp_seconds` | gauge | Unix timestamp of the most recent complete reconciliation cycle by this process. Partial, idle and failed attempts do not update it. A leader change discards unfinished cycle progress. |
-| `extra_codeowners_reconciliation_unenrolled_skips_total` | counter | PRs omitted from recovery after GitHub confirms both missing policy at the current target-branch commit and no managed check on the head. No labels. |
+| `extra_codeowners_reconciliation_unenrolled_skips_total` | counter | PRs omitted from recovery because the base has no policy and the head has no managed check. Includes cache hits. |
+| `extra_codeowners_reconciliation_unenrolled_hits_total` | counter | PRs for which the reader reused both negative results. Each hit avoids a check listing. PRs on one branch share a policy lookup, so hits don't count saved policy requests. |
 | `extra_codeowners_authority_pull_listings_total` | counter | Repository authority attempts, labeled by the PR `listing` each one chose. `branch` read one response per target branch. `repository` read the repository listing without a branch request: the pass covers every branch, names more branches than the configured limit or a branch the filter isn't trusted for, is resuming that listing, or follows a failed attempt. `repository_fallback` started with branch listings, found one it couldn't use, and read the repository listing. An attempt that ends during its branch requests isn't counted. A rate limit, a quota pause, a `401`, `403`, `429` or `5xx` response, a connection error and a read timeout end it there. |
 | `extra_codeowners_trace_exports_total` | counter | Trace exporter batches, labeled by success or failure. A failure does not change the approval decision or worker retry behavior. |
 
@@ -356,11 +357,12 @@ Repository metadata and open-PR listings use the fixed operation labels
 `repository.get` and `pull.list`, respectively, rather than `get.other`.
 
 Reconciliation resolves each distinct target branch and reads policy at its
-current commit once per repository per scan. It does not use the potentially
+current commit at most once per repository per scan. It doesn't use the potentially
 older base SHA from the PR listing. Branch-reference requests use the fixed
 operation label `repository.ref` and require authenticated HTTP revalidation
-before a cached response is reused. A missing policy skips queueing only after
-GitHub also confirms that the head has no managed check. Existing checks and present,
+before a cached response is reused. If GitHub confirmed both missing policy
+and no managed check, the reader can [skip those two requests](../explanation/architecture.md#reconciler)
+for the same PR and commits. Existing checks and present,
 disabled, malformed, or unreadable policy follow ordinary evaluation.
 After validating the complete list, the reconciler processes PRs in number
 order and saves progress after each handled PR. A deferred attempt resumes

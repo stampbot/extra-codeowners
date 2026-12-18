@@ -188,7 +188,11 @@ RECONCILIATION_LAST_SUCCESS = Gauge(
 )
 RECONCILIATION_UNENROLLED_SKIPS = Counter(
     "extra_codeowners_reconciliation_unenrolled_skips_total",
-    "PRs with freshly observed policy and managed-check absence omitted from recovery",
+    "PRs with missing policy and no managed check omitted from recovery",
+)
+RECONCILIATION_UNENROLLED_HITS = Counter(
+    "extra_codeowners_reconciliation_unenrolled_hits_total",
+    "Unchanged PRs skipped using bounded negative enrollment evidence",
 )
 AUTHORITY_PULL_LISTINGS = Counter(
     "extra_codeowners_authority_pull_listings_total",
