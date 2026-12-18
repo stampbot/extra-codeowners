@@ -38,11 +38,36 @@ the approving App.
 | `apps.<alias>.app_id` | Per App | Positive integer App ID, not an installation ID. |
 | `apps.<alias>.bot_user_id` | Per App | Positive integer GitHub user ID of the App's bot account. |
 | `guardrails.non_delegable_paths` | No | Up to 100 path patterns. An App cannot satisfy ownership for those paths. Default: empty. |
+| `guardrails.allowed_base_branches` | No | 1–100 exact, case-sensitive target branch names. Omit to leave targets unrestricted. An empty list is invalid. |
 
 Slugs, App IDs, and bot user IDs must each be unique across the enrollment.
 The numeric IDs identify the App and its review account. The slug is also
 checked but is not enough to identify a review. If you change an alias,
 update repository delegations that reference it.
+
+### Limit the branches eligible for a passing check
+
+Use this organization policy when every enrolled repository should accept
+the same set of trusted targets. For example, to allow only two branches
+in every enrolled repository, add the following to the organization file.
+
+```toml
+[guardrails]
+allowed_base_branches = ["main", "release/1"]
+```
+
+Use short names such as `main`. Patterns and full refs such as
+`refs/heads/main` are invalid. The setting covers both direct and queued
+evaluations, including stacked PRs. A repository policy cannot override it.
+Protect creation and updates of every listed branch across all affected
+repositories. Use branches with equivalent review requirements. Two listed
+targets can still share a commit check, so follow the
+[direct-merge limits](../explanation/threat-model.md#required-checks-without-a-merge-queue).
+
+Upgrade all workers before adding this field. Older workers reject unknown
+fields. Confirm that each repository's intended targets are listed before
+enabling the restriction. Request a fresh evaluation of open PRs and check
+their results before relying on the change.
 
 ## Repository policy
 

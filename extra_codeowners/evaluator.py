@@ -220,6 +220,16 @@ def evaluate_resolved(
         return _disabled_repository()
     if tuple(path for path, _ in path_owners) != _evaluation_paths(data.changed_files):
         raise ValueError("resolved ownership does not cover the evaluated paths")
+    allowed = data.organization_policy.guardrails.allowed_base_branches
+    if allowed is not None and data.base_ref not in allowed:
+        return _error_result(
+            (
+                EvaluationMessage(
+                    code="base_branch_not_allowed",
+                    message="the target branch is missing or not allowed by organization policy",
+                ),
+            )
+        )
     try:
         policy = compile_policy(
             data.organization_policy,
