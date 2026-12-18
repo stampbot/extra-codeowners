@@ -373,7 +373,8 @@ skipped; if any pending repository lacks one, cooperative yielding is disabled
 for that attempt. Discovery still runs.
 
 Most open PRs in an installation may belong to repositories that don't use
-the App. When a scan finds no policy on the base commit and no managed
+the App. Under the [recovery exception](adrs/2026-12-17-skip-unchanged-unenrolled-pulls.md),
+when a scan finds no policy on the base commit and no managed
 check on the head, the next scan can skip those two lookups. It still
 checks installation membership, lists open PRs and resolves the target
 branch. The installation, repository ID and name, PR number, target branch
