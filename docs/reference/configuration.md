@@ -97,6 +97,10 @@ can't. Don't use `***`, negation with `!`, or character ranges with `[]`.
 Both names of a rename are checked. If a delegation doesn't cover both owned
 names, the other name still needs its own approval evidence.
 
+Save `CODEOWNERS` with LF or CRLF line endings. Separate fields with spaces
+or tabs. Other whitespace and control characters, even in comments, block
+evaluation because they can make rule boundaries ambiguous.
+
 An ownerless last matching rule in `CODEOWNERS` clears ownership for the
 matching path. Other merge rules still apply. Use `@user` or `@org/team`:
 Extra CODEOWNERS can't resolve email owners to verified review actors.

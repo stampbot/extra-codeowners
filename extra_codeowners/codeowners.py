@@ -13,6 +13,9 @@ from dataclasses import dataclass, field
 from extra_codeowners.models import normalize_owner, normalize_repository_path
 
 MAX_CODEOWNERS_BYTES = 3 * 1024 * 1024
+# Within a line, allow only space and tab as whitespace. Reject other
+# controls too, even in comments, before interpreting any ownership rules.
+_UNSUPPORTED_SEPARATOR = re.compile(r"[^\S \t]|[\x00-\x08\x0e-\x1f\x7f-\x9f]")
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,7 +213,16 @@ def parse_codeowners(content: str) -> CodeownersDocument:
 
     rules: list[CodeownersRule] = []
     issues: list[CodeownersIssue] = []
-    for line_number, raw_line in enumerate(content.splitlines(), start=1):
+    for line_number, raw_line in enumerate(content.replace("\r\n", "\n").split("\n"), start=1):
+        if _UNSUPPORTED_SEPARATOR.search(raw_line):
+            issues.append(
+                CodeownersIssue(
+                    code="invalid_separator",
+                    message="use LF or CRLF line endings and spaces or tabs between fields",
+                    line_number=line_number,
+                )
+            )
+            continue
         stripped = raw_line.strip()
         if not stripped or stripped.startswith("#"):
             continue
