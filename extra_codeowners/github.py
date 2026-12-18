@@ -9,7 +9,7 @@ import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn, Protocol
@@ -473,7 +473,7 @@ class MergeCandidateReplacedError(GitHubError):
 class InstallationToken:
     """Cached installation token and conservative expiry."""
 
-    value: str
+    value: str = field(repr=False)
     expires_at: datetime
 
 
