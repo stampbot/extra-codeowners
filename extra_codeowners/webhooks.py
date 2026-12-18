@@ -414,6 +414,13 @@ def evaluation_job(
             else None
         )
     if webhook.event == "pull_request_review":
+        # A comment never supersedes an opinionated review. Keep dismissals
+        # and ambiguous payloads on the normal path to refresh the evidence.
+        if webhook.action in {"submitted", "edited"}:
+            review = webhook.payload.get("review")
+            state = review.get("state") if isinstance(review, dict) else None
+            if isinstance(state, str) and state.lower() == "commented":
+                return None
         return _pull_request_job(webhook) if webhook.action in REVIEW_ACTIONS else None
     if webhook.event == "check_run" and webhook.action in {"rerequested", "requested_action"}:
         return _check_run_job(webhook, expected_app_id=expected_app_id)
