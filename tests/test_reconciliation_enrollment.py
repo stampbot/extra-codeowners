@@ -38,6 +38,8 @@ class DiscoveryProvider:
         self.empty_tail_repository = False
         self.reverse_pulls = False
         self.repository_visible = True
+        self.repo_id: int | None = None
+        self.first_head = f"{1:040x}"
         self.repository_archived = False
         self.installation_suspended = False
 
@@ -60,7 +62,13 @@ class DiscoveryProvider:
         body: Any
         if path == "/installation/repositories":
             repositories = (
-                [{"full_name": "example/project", "archived": self.repository_archived}]
+                [
+                    {
+                        "full_name": "example/project",
+                        "archived": self.repository_archived,
+                        "id": self.repo_id,
+                    }
+                ]
                 if self.repository_visible
                 else []
             )
@@ -70,7 +78,7 @@ class DiscoveryProvider:
                 "total_count": len(repositories),
                 "repositories": repositories,
             }
-            headers["ETag"] = '"repos"'
+            headers["ETag"] = f'"repos-{self.repo_id}"'
         elif path.endswith("/pulls"):
             count = 0 if "/example/zempty/" in path else self.count
             page = int(request.url.params["page"])
@@ -79,7 +87,7 @@ class DiscoveryProvider:
             body = [
                 {
                     "number": n,
-                    "head": {"sha": f"{n:040x}"},
+                    "head": {"sha": self.first_head if n == 1 else f"{n:040x}"},
                     "base": {
                         "sha": self.reported_base or self.bases.get(n, self.base),
                         "ref": f"branch-{self.bases[n]}" if n in self.bases else "main",
@@ -87,7 +95,7 @@ class DiscoveryProvider:
                 }
                 for n in range(start, end)
             ]
-            headers["ETag"] = f'"pulls-{self.reported_base or self.base}-{page}"'
+            headers["ETag"] = f'"pulls-{self.reported_base or self.base}-{page}-{self.first_head}"'
             if self.reverse_pulls:
                 body.reverse()
             if end <= count:
@@ -182,6 +190,56 @@ async def scan(reconciler: Reconciler, stop: asyncio.Event | None = None) -> Rec
     result = await reconciler.reconcile_once(stop)
     assert result is not None
     return result
+
+
+@pytest.mark.asyncio
+async def test_bounded_negative_enrollment(tmp_path: Path, private_key: str) -> None:
+    # Verifies XCO-014. The cache never supplies authorization evidence.
+    provider = DiscoveryProvider(count=1)
+    provider.repo_id = 101
+    store = store_at(tmp_path)
+    reconciler, github = reconciler_for(provider, store, private_key, "worker")
+    now = 0.0
+    reconciler._work_clock = lambda: now
+
+    async def reads(count: int, queued: int = 0) -> None:
+        provider.requests.clear()
+        next_poll(reconciler)
+        assert (await scan(reconciler)).queued == queued
+        assert sum(v for k, v in provider.requests.items() if "/contents/" in k) == min(count, 1)
+        assert sum(v for k, v in provider.requests.items() if k.endswith("/check-runs")) == count
+        assert sum(v for k, v in provider.requests.items() if "/git/ref/" in k) == 1
+
+    try:
+        await reads(1)
+        await reads(0)
+        provider.count = 2
+        provider.first_head = f"{2:040x}"
+        await reads(2)
+        await reads(2)
+        provider.count = 1
+        provider.first_head = f"{1:040x}"
+        await reads(1)
+        await reads(0)
+        now = 900
+        await reads(1)
+        provider.first_head = "f" * 40
+        await reads(1)
+        provider.repo_id = 102
+        await reads(1)
+        provider.base = "c" * 40
+        await reads(1)
+        provider.base = "d" * 40
+        provider.policy_status = 200
+        next_poll(reconciler)
+        assert (await scan(reconciler)).queued == 1
+        provider.policy_status = 404
+        provider.managed.add(provider.first_head)
+        provider.base = "c" * 40
+        await reads(1)
+    finally:
+        await github.close()
+        store.close()
 
 
 @pytest.mark.asyncio

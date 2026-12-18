@@ -372,6 +372,19 @@ a recovery-latency guarantee. A repository without an immutable ID cannot be
 skipped; if any pending repository lacks one, cooperative yielding is disabled
 for that attempt. Discovery still runs.
 
+Most open PRs in an installation may belong to repositories that don't use
+the App. When a scan finds no policy on the base commit and no managed
+check on the head, the next scan can skip those two lookups. It still
+checks installation membership, lists open PRs and resolves the target
+branch. The installation, repository ID and name, PR number, target branch
+and both commits must match. Two open PRs sharing a head need fresh reads.
+
+The leader keeps at most 16,384 such observations in memory. They expire
+after one PR recheck interval or 15 minutes, whichever comes first. Hits
+don't extend that deadline. A check created through another PR between
+scans might therefore go unnoticed until a fresh lookup. Webhooks and
+authority discovery don't use these observations. They never grant approval.
+
 The reconciler compares GitHub's current head with the durable completion record for that
 pull request. A head that changed since the last successful evaluation is
 queued immediately, because that is the missed-`synchronize`-webhook case. An
