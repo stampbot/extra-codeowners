@@ -669,8 +669,10 @@ async def test_trace_waiter_on_second_replica(
     producer = TrustedTraceContext("a" * 32, "b" * 16, 1)
     store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
     stop = asyncio.Event()
+    previous: set[tuple[str, str, str]] = set()
 
     async def process(claimed: ClaimedAuthorityJob, owner: str) -> str:
+        nonlocal previous
         store.accept_delivery(
             "review",
             "pull_request_review",
@@ -678,15 +680,27 @@ async def test_trace_waiter_on_second_replica(
             trace_context=producer,
         )
         assert other.claim("foreground", 60) is None
-        previous = await observer._observe_waits(set())
+        first = not previous
+        previous = await observer._observe_waits(previous)
         assert previous == await observer._observe_waits(previous)
+        if first:
+            assert store.defer_authority(claimed, owner, "quota", 1, preserve_direct_wakeup=True)
+            return "budget_deferred"
         assert store.complete_authority(claimed, owner)
         stop.set()
         return "completed"
 
     monkeypatch.setattr(worker, "_process_authority", process)
     await asyncio.wait_for(worker._run_authority_slot(stop, 0), timeout=5)
-    [wait, authority] = exporter.get_finished_spans()
+    [initial, deferred, wait, authority] = exporter.get_finished_spans()
+    assert initial.attributes and deferred.attributes and wait.attributes
+    assert (
+        initial.attributes["queue.authority_attempt"]
+        == deferred.attributes["queue.authority_attempt"]
+    )
+    assert (
+        initial.attributes["queue.authority_attempt"] != wait.attributes["queue.authority_attempt"]
+    )
     assert wait.links[0].context.trace_id == int(producer.trace_id, 16)
     assert wait.attributes is not None and authority.attributes is not None
     assert str(wait.attributes["queue.state"]).startswith("authority.")

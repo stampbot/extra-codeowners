@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import math
+import secrets
 import time
 from collections import OrderedDict
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
@@ -3490,10 +3491,13 @@ class Worker:
 
     async def _run_authority_slot(self, stop: asyncio.Event, slot: int) -> None:
         """Run coalesced authority fan-out independently from PR evaluation."""
-        owner = self._slot_owner("authority", slot)
+        slot_owner = self._slot_owner("authority", slot)
         claim_sequence = 0
         while not stop.is_set():
             try:
+                # Deferrals reuse generation and attempt counters. Persist a
+                # fresh nonce in the existing 128-character lease owner.
+                owner = f"{slot_owner[:95]}:{secrets.token_hex(16)}"
                 job = await asyncio.to_thread(
                     self.store.claim_authority,
                     owner,
