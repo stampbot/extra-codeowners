@@ -194,6 +194,11 @@ RECONCILIATION_UNENROLLED_HITS = Counter(
     "extra_codeowners_reconciliation_unenrolled_hits_total",
     "Unchanged PRs skipped using bounded negative enrollment evidence",
 )
+RECONCILIATION_BATCH_CHECKS = Counter(
+    "extra_codeowners_reconciliation_batch_checks_total",
+    "Expired unenrolled heads revalidated by batch or sent to individual check lookup",
+    ("result",),
+)
 AUTHORITY_PULL_LISTINGS = Counter(
     "extra_codeowners_authority_pull_listings_total",
     "Repository authority attempts by the pull request listing they chose",

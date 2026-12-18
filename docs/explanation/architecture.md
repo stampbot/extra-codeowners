@@ -163,6 +163,12 @@ it checks the lease owner, expiry, and generation while holding the
 installation-and-head writer guard. A replacement owner or newer generation
 therefore fences the old worker before its reset.
 
+When GitHub can't issue a token for an installation (404) or reports no
+commit for the exact SHA during check lookup (422), invalidation stays
+pending. Repeated attempts back off up to the longer of the ordinary worker
+and inaccessible authority limits. A new generation wakes the job immediately.
+Other validation errors keep the ordinary retry limit.
+
 The worker first looks up the existing Check Run by App, name, repository, and head. If none exists, it finishes invalidation without discovering associated pull requests or writing to GitHub. Queued PRs still receive their normal evaluation; this is not a decision to skip the repository.
 
 A later PR can advance the shared-head generation before an earlier enrolled PR is evaluated. The earlier evaluation requeues itself at the current generation instead of completing without a result. This also works if the later PR has moved to another commit. Rebinding uses the existing generation-fenced queue operation: it preserves newer different-head work and retries if the epoch advances again. The next attempt still requires completed invalidation and fresh shared-head evidence before success.
@@ -388,6 +394,18 @@ after one PR recheck interval or 15 minutes, whichever comes first. Hits
 don't extend that deadline. A check created through another PR between
 scans might therefore go unnoticed until a fresh lookup. Webhooks and
 authority discovery don't use these observations. They never grant approval.
+
+On a slower sweep, expired entries only identify which probes to group.
+After confirming the policy is still absent, the leader can ask GitHub for
+this App's check suites on up to 20 unchanged heads on the same branch in
+one GraphQL request. Only a complete empty result for the matching repository
+ID, name and commit replaces a REST lookup. A suite, missing result or
+ambiguous response requires the usual check listing. Rate limits still
+pause work. New heads and shared heads use individual lookups.
+If the batch reports GraphQL capacity at or below the recovery reserve
+percentage, or omits quota data, that leader switches to REST for the
+installation for five minutes. This local precaution doesn't reserve
+GraphQL points across replicas.
 
 The reconciler compares GitHub's current head with the durable completion record for that
 pull request. A head that changed since the last successful evaluation is

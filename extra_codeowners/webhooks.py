@@ -32,8 +32,6 @@ PULL_REQUEST_ACTIONS: Final = frozenset(
         "edited",
         "labeled",
         "unlabeled",
-        "review_requested",
-        "review_request_removed",
         "closed",
     }
 )

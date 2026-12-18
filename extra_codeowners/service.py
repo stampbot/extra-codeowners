@@ -50,6 +50,7 @@ from extra_codeowners.evaluator import (
     resolve_path_owners,
 )
 from extra_codeowners.github import (
+    MAX_CHECK_PROBES,
     MAX_CODEOWNERS_BYTES,
     MAX_PULL_FILES,
     AuthorityPullPage,
@@ -82,6 +83,7 @@ from extra_codeowners.metrics import (
     QUEUE_WAIT_SECONDS,
     QUEUE_WORK_CLASS_DEPTH,
     QUEUE_WORK_CLASS_OLDEST_AGE_SECONDS,
+    RECONCILIATION_BATCH_CHECKS,
     RECONCILIATION_LAST_SUCCESS,
     RECONCILIATION_SECONDS,
     RECONCILIATION_UNENROLLED_HITS,
@@ -2361,6 +2363,25 @@ class EvaluationService:
         return True
 
 
+def _unavailable_head_reason(job: ClaimedSharedHeadInvalidation, error: Exception) -> str | None:
+    if not isinstance(error, GitHubAPIError):
+        return None
+    if (
+        error.status_code == 404
+        and error.method == "POST"
+        and error.path == f"/app/installations/{job.installation_id}/access_tokens"
+    ):
+        return "installation_unavailable"
+    if (
+        error.status_code == 422
+        and error.method == "GET"
+        and error.path == f"/repos/{job.repository_full_name}/commits/{job.head_sha}/check-runs"
+        and error.message.startswith("No commit found for SHA")
+    ):
+        return "commit_unavailable"
+    return None
+
+
 class Worker:
     """Lease and execute durable jobs until stopped."""
 
@@ -2526,18 +2547,34 @@ class Worker:
         except asyncio.CancelledError:
             raise
         except Exception as error:
-            log.exception(
-                "shared_head_invalidation_failed",
-                installation_id=job.installation_id,
-                repository=job.repository_full_name,
-                generation=job.generation,
-                attempt=job.attempts,
-            )
+            reason = _unavailable_head_reason(job, error)
+            retry_max = self.settings.worker_retry_max_seconds
+            if reason:
+                # Same exponential ramp, but repeated missing targets can sleep longer.
+                # Advancing the generation clears both the delay and the attempt count.
+                retry_max = max(retry_max, self.settings.authority_inaccessible_retry_max_seconds)
+                log.warning(
+                    "shared_head_invalidation_unavailable",
+                    reason=reason,
+                    installation_id=job.installation_id,
+                    repository=job.repository_full_name,
+                    generation=job.generation,
+                    attempt=job.attempts,
+                    retry_max_seconds=retry_max,
+                )
+            else:
+                log.exception(
+                    "shared_head_invalidation_failed",
+                    installation_id=job.installation_id,
+                    repository=job.repository_full_name,
+                    generation=job.generation,
+                    attempt=job.attempts,
+                )
             updated = await asyncio.to_thread(
                 self.store.fail_shared_head_invalidation,
                 job,
                 str(error),
-                self.settings.worker_retry_max_seconds,
+                retry_max,
             )
             outcome = "failed" if updated else "superseded"
             SHARED_HEAD_INVALIDATIONS.labels(outcome).inc()
@@ -3795,9 +3832,10 @@ class Reconciler:
         duplicates = Counter(head for _, head in pulls)
         revisions: dict[str, str] = {}
         policies: dict[str, bool] = {}
-        for (number, head_sha), record in sorted(
-            zip(pulls, records, strict=True), key=lambda item: item[0][0]
-        ):
+        ordered = sorted(zip(pulls, records, strict=True), key=lambda item: item[0][0])
+        probed: dict[str, tuple[float, bool]] = {}
+        ttl = min(900, self.settings.reconcile_recheck_seconds)
+        for index, ((number, head_sha), record) in enumerate(ordered):
             if stop.is_set():
                 raise GitHubOperationStoppedError("discovery interrupted")
             if full_name.lower() == partial_repository and number <= partial_number:
@@ -3823,13 +3861,12 @@ class Reconciler:
                 cacheable = (
                     repository_id is not None and duplicates[head_sha] == 1 and bool(revision)
                 )
-                if (
+                unchanged = bool(
                     cacheable
                     and prior
                     and prior[:4] == (repository_id, base_ref, revision, head_sha)
-                    and now < prior[4]
-                    and not policies.get(base_ref, False)
-                ):
+                )
+                if unchanged and prior and now < prior[4] and not policies.get(base_ref, False):
                     self._absent[key] = prior
                     RECONCILIATION_UNENROLLED_HITS.inc()
                     unenrolled = True
@@ -3846,16 +3883,52 @@ class Reconciler:
                     except GitHubError:
                         policies[base_ref] = True
                 if not unenrolled and not policies.get(base_ref, True):
-                    unenrolled = not await self.github.has_reconciliation_check(
-                        installation_id, full_name, head_sha, self.settings.check_name, stop=stop
-                    )
+                    # Expired matches select work to group, never evidence to trust.
+                    # Limit lookahead and keep publishing discoveries in PR order.
+                    if unchanged and repository_id is not None and head_sha not in probed:
+                        heads = [head_sha]
+                        for (other, sha), candidate in ordered[
+                            index + 1 : index + MAX_CHECK_PROBES
+                        ]:
+                            target = candidate.get("base")
+                            old = self._absent.get((installation_id, key[1], other))
+                            if (
+                                isinstance(target, dict)
+                                and target.get("ref") == base_ref
+                                and duplicates[sha] == 1
+                                and sha not in probed
+                                and old
+                                and old[:4] == (repository_id, base_ref, revision, sha)
+                                and now >= old[4]
+                            ):
+                                heads.append(sha)
+                        if len(heads) > 1:
+                            empty = await self.github.heads_without_app_suites(
+                                installation_id, full_name, repository_id, tuple(heads)
+                            )
+                            probed.update({sha: (now, sha in empty) for sha in heads})
+                    result = probed.pop(head_sha, None)
+                    if result and result[1] and self._work_clock() < result[0] + ttl:
+                        now = result[0]
+                        unenrolled = True
+                        RECONCILIATION_BATCH_CHECKS.labels("empty").inc()
+                    else:
+                        if result:
+                            RECONCILIATION_BATCH_CHECKS.labels("fallback").inc()
+                        unenrolled = not await self.github.has_reconciliation_check(
+                            installation_id,
+                            full_name,
+                            head_sha,
+                            self.settings.check_name,
+                            stop=stop,
+                        )
                     if unenrolled and cacheable and repository_id is not None:
                         self._absent[key] = (
                             repository_id,
                             base_ref,
                             revision,
                             head_sha,
-                            now + min(900, self.settings.reconcile_recheck_seconds),
+                            now + ttl,
                         )
                         if len(self._absent) > 16384:
                             self._absent.popitem(last=False)
