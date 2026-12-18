@@ -273,6 +273,7 @@ def _inventory_components(
     paths: Iterable[Path],
 ) -> tuple[frozenset[_DebianPackage], frozenset[_PythonDistribution]]:
     debian_packages: set[_DebianPackage] = set()
+    shared_packages: list[set[_DebianPackage]] = []
     python_distributions: set[_PythonDistribution] = set()
     inventory_architectures: dict[str, Path] = {}
 
@@ -317,6 +318,7 @@ def _inventory_components(
             _fail(f"release inventory {path}.image has an invalid os-release size")
 
         debian = _mapping(inventory.get("debian"), f"release inventory {path}.debian")
+        image_packages: set[_DebianPackage] = set()
         for index, package_value in enumerate(
             _sequence(debian.get("packages"), f"release inventory {path}.debian.packages")
         ):
@@ -324,7 +326,7 @@ def _inventory_components(
             source = _string(
                 package.get("source"), f"release inventory {path}.debian.packages[{index}].source"
             )
-            debian_packages.add(
+            image_packages.add(
                 _DebianPackage(
                     architecture=_string(
                         package.get("architecture"),
@@ -344,6 +346,8 @@ def _inventory_components(
                 )
             )
 
+        debian_packages.update(p for p in image_packages if p.architecture != "all")
+        shared_packages.append({p for p in image_packages if p.architecture == "all"})
         python = _mapping(inventory.get("python"), f"release inventory {path}.python")
         for index, distribution_value in enumerate(
             _sequence(python.get("distributions"), f"release inventory {path}.python.distributions")
@@ -366,6 +370,8 @@ def _inventory_components(
 
     if set(inventory_architectures) != {"amd64", "arm64"}:
         _fail("release VEX validation requires exactly one amd64 and one arm64 inventory")
+    # An arch=all claim cannot distinguish the two images. Require identical packages.
+    debian_packages.update(set.intersection(*shared_packages))
     return frozenset(debian_packages), frozenset(python_distributions)
 
 

@@ -23,6 +23,8 @@ PACKAGES = (
     ("libssl3t64", "openssl", "3.5.10-1~deb13u1"),
     ("openssl", "openssl", "3.5.10-1~deb13u1"),
     ("openssl-provider-legacy", "openssl", "3.5.10-1~deb13u1"),
+    ("login.defs", "shadow", "1:4.17.4-2"),
+    ("passwd", "shadow", "1:4.17.4-2"),
     ("perl-base", "perl", "5.40.1-6+deb13u1"),
     ("zlib1g", "zlib", "1:1.3.dfsg+really1.3.1-1+deb13u1"),
 )
@@ -92,7 +94,7 @@ def inventories(tmp_path: Path) -> list[Path]:
             "debian": {
                 "packages": [
                     {
-                        "architecture": architecture,
+                        "architecture": "all" if name == "login.defs" else architecture,
                         "package": name,
                         "source": source,
                         "version": version,
@@ -165,14 +167,21 @@ def test_review_records_debian_fixes_and_keeps_historical_caller_evidence() -> N
     assert len(identities) == len(set(identities))
     # One CVE can be fixed in Debian while still present in a bundled library.
     debian = [s for s in statements if all(p["@id"].startswith("pkg:deb/") for p in s["products"])]
-    # The Python 3.14.11 base carries Debian's fix for every Debian finding
-    # this document assesses, so no reachability exclusion remains for one.
-    assert Counter(statement["status"] for statement in debian) == {"fixed": 30}
+    assert Counter(statement["status"] for statement in debian) == {"fixed": 30, "not_affected": 1}
     by_cve = {statement["vulnerability"]["name"]: statement for statement in debian}
-    assert len(by_cve) == len(debian) == 30
+    assert len(by_cve) == len(debian) == 31
+    shadow = by_cve["CVE-2026-150246"]
+    assert shadow["status"] == "not_affected"
+    assert shadow["justification"] == "vulnerable_code_not_in_execute_path"
+    assert "UID 65532" in shadow["impact_statement"]
+    assert {p["@id"] for p in shadow["products"]} == {
+        f"pkg:deb/debian/{package}@1:4.17.4-2?arch={arch}&distro=debian-13.8&upstream=shadow"
+        for package, arch in (("login.defs", "all"), ("passwd", "amd64"), ("passwd", "arm64"))
+    }
     for statement in debian:
-        assert "impact_statement" not in statement
-        assert "justification" not in statement
+        if statement["status"] == "fixed":
+            assert "impact_statement" not in statement
+            assert "justification" not in statement
         assert all("distro=debian-13.8" in p["@id"] for p in statement["products"])
         assert all(p["identifiers"] == {"purl": p["@id"]} for p in statement["products"])
         cve = statement["vulnerability"]["name"]

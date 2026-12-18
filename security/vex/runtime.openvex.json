@@ -1,10 +1,40 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:eb301b05-8e78-5ac4-90cb-ad82090716ab",
+  "@id": "urn:uuid:fbe21694-4524-5421-92c8-ac10a4bea513",
   "author": "Extra CODEOWNERS maintainers",
-  "last_updated": "2026-12-12T16:43:32Z",
+  "last_updated": "2026-12-18T01:24:19Z",
   "role": "VEX document producer",
   "statements": [
+    {
+      "impact_statement": "The image build runs groupadd and useradd with fixed arguments. The default service runs as UID 65532 and never passes webhook, configuration or other input to account management commands. The affected shadow utilities are unpatched. This assessment excludes custom entrypoints and operator commands.",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "products": [
+        {
+          "@id": "pkg:deb/debian/login.defs@1:4.17.4-2?arch=all&distro=debian-13.8&upstream=shadow",
+          "identifiers": {
+            "purl": "pkg:deb/debian/login.defs@1:4.17.4-2?arch=all&distro=debian-13.8&upstream=shadow"
+          }
+        },
+        {
+          "@id": "pkg:deb/debian/passwd@1:4.17.4-2?arch=amd64&distro=debian-13.8&upstream=shadow",
+          "identifiers": {
+            "purl": "pkg:deb/debian/passwd@1:4.17.4-2?arch=amd64&distro=debian-13.8&upstream=shadow"
+          }
+        },
+        {
+          "@id": "pkg:deb/debian/passwd@1:4.17.4-2?arch=arm64&distro=debian-13.8&upstream=shadow",
+          "identifiers": {
+            "purl": "pkg:deb/debian/passwd@1:4.17.4-2?arch=arm64&distro=debian-13.8&upstream=shadow"
+          }
+        }
+      ],
+      "status": "not_affected",
+      "status_notes": "The flaw requires attacker-controlled arguments to a privileged account management utility. Debian tracks login.defs and passwd under the same shadow source package. Reference: https://security-tracker.debian.org/tracker/CVE-2026-150246.",
+      "timestamp": "2026-12-18T01:23:14Z",
+      "vulnerability": {
+        "name": "CVE-2026-150246"
+      }
+    },
     {
       "products": [
         {
@@ -1400,9 +1430,9 @@
       }
     }
   ],
-  "timestamp": "2026-12-12T16:43:32Z",
+  "timestamp": "2026-12-18T01:24:19Z",
   "tooling": "Vexcalibur + Extra CODEOWNERS runtime binding",
-  "version": 72,
+  "version": 75,
   "x_extra_codeowners_runtime": {
     "files": {
       ".dockerignore": "3f9dc9d3a79fe3085f25de88403b5563ad5c7fa7010bef94c5e55f24bd3cf691",
@@ -1457,7 +1487,7 @@
       "extra_codeowners/reconciliation_sweep.py": "075cedff6f789a39b4171d2a49eb461ccffdf3fb546183fa421af588f0443d9c",
       "extra_codeowners/reconciliation_tracing.py": "0f650bf2300e26d1485fa7df71b71dccbb7739653e049d452d6b30ee9b6b9931",
       "extra_codeowners/request_timing.py": "7c53fcfdec4b8a5b1cf3427c8bd354b76bc6f255ac7374540a6cae0886a48c19",
-      "extra_codeowners/service.py": "ab1ebedd1a1c67c08e971f4dd624778bb46f35f0f8606bd6efefff869b5f724e",
+      "extra_codeowners/service.py": "fc82109823a325974110de6fe7527eb982f9fdc70472a9f56d186e1f40d480b8",
       "extra_codeowners/settings.py": "0a83dfd58cf0a53df3640b07667943b0136ab693efd38e9bd00954192f47a3d2",
       "extra_codeowners/trace_context.py": "f79ca91baa1dd615c80546c66a6b370ba78ec7106dece3feb201d10250078532",
       "extra_codeowners/tracing.py": "49641dd6cb9b5b6da1e6026b90925a73eb3112d13a069afd202e741d261f76f9",
@@ -1478,9 +1508,9 @@
       "tools/source_recipes/wheel-supplement-cffi-2.1.0.json": "c8772df66c2e766fbd8d62f2891123ba3341b94e3f59fff96efc5c5eed70f034",
       "tools/source_recipes/wheel-supplement-charset-normalizer-3.4.9.json": "9df99186ee25d2452f08e4b4de17faf148695b054cc1feeac571922406f8e9ad",
       "tools/source_recipes/wheel-supplement-protobuf-7.35.1.json": "5b407c288cf74e090f4934113f9bb6f7907a37d6ccbb228321bedb0612b03c8f",
-      "uv.lock": "f8a9a125ba46d5275da8300e3f640e5767df2f451f7601a26e4be17c81e3f70e"
+      "uv.lock": "20a1ab5998f86fe814a7af44299a8ff6fb01de073d6456625e296f30f8b94d0f"
     },
-    "review": "Reviewed the authority branch-listing change against all existing runtime VEX statements. A repository authority pass for specific branches may now send one pull-request listing request per branch, filtered by base branch and open state, through the existing bounded GitHub JSON client, and reads the repository listing as before when a branch listing is incomplete. The change adds one compiled pattern in Python's own re engine for branch names, one Prometheus counter, one integer setting, and list and set operations on the parsed results. It adds no package, native call, command execution, compression, PCRE2 or SQLite use, locale formatting path, FIPS or hash operation, or change to signing, TLS configuration, certificate handling, database transactions or schema. Dependencies, the lockfile, the Dockerfile and image inputs are unchanged. The OpenSSL not_affected statements still hold because the new request uses the same HTTPS client path as every other GitHub read, and every fixed statement is unaffected. Only the reviewed source binding is refreshed.",
+    "review": "Reviewed the combined branch listing and permission changes. The worker uses the same authenticated GitHub client to filter branch listings and skips direct reads for nonmatching users. Filelock 4.3.0 belongs to the development virtualenv tooling, and the Action pins do not change runtime packages. No new native callers, cryptographic operations, certificate handling or transport protocols. Fixed component versions and OpenSSL caller boundaries remain unchanged. Reviewed shadow 1:4.17.4-2 on both platforms: account setup uses constants at build time; the non-root service does not invoke account tools.",
     "schema_version": 1
   }
 }
