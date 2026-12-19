@@ -1296,9 +1296,13 @@ class EvaluationService:
         labels = _label_names(pull)
         if parse_failure is not None:
             return _Assessment(parse_failure)
+        base_ref = _required_string(
+            _required_object(pull.get("base"), "base").get("ref"), "base.ref"
+        )
         result = evaluate_resolved(
             EvaluationInput(
                 head_sha=head_sha,
+                base_ref=base_ref,
                 codeowners_text=codeowners_text,
                 changed_files=changed_files,
                 reviews=reviews,
@@ -1318,9 +1322,7 @@ class EvaluationService:
         if result.conclusion is EvaluationConclusion.SUCCESS:
             fingerprint = base_evidence_fingerprint(
                 head_sha=head_sha,
-                base_ref=_required_string(
-                    _required_object(pull.get("base"), "base").get("ref"), "base.ref"
-                ),
+                base_ref=base_ref,
                 repository_policy=repository_policy,
                 codeowners_text=codeowners_text,
                 changed_files=changed_files,

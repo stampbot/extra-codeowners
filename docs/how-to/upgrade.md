@@ -20,6 +20,17 @@ review and drain the queue before upgrading. Remove its required App check.
 Then verify admission and candidate evaluation with the new release in a
 test repository.
 
+## Upgrading from 1.1.x to 1.2
+
+Check each enrolled repository's `CODEOWNERS` file before upgrading. Use
+LF or CRLF line endings and spaces or tabs between fields. Replace other
+whitespace and control characters, including those in comments. They now
+block evaluation. This release does not change the database schema.
+
+Leave [`guardrails.allowed_base_branches`](../reference/configuration.md#limit-the-branches-eligible-for-a-passing-check)
+unset until all workers have upgraded. Remove it before rolling back to
+1.1.x because older workers reject the field.
+
 ## Before you begin
 
 Collect:

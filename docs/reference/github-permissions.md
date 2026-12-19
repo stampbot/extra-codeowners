@@ -79,7 +79,7 @@ Scheduled reconciliation remains the recovery path for a delivery that never rea
 | Event | Relevant action or change | Result |
 | --- | --- | --- |
 | `pull_request` | Open, reopen, synchronize, ready-for-review, convert-to-draft, edit, label, or unlabel | Enqueue the PR. Requesting a reviewer or removing the request does not change an approval, so neither action starts an evaluation. |
-| `pull_request_review` | Submit, edit, or dismiss | Enqueue that pull request because approval or changes-requested evidence changed. |
+| `pull_request_review` | Submit, edit, or dismiss | Enqueue the pull request unless the submission or edit is explicitly a comment-only review. Dismissals and unknown review states always trigger a fresh evaluation. |
 | `check_run` | Rerequest | Enqueue only when GitHub associates the rerequested check with exactly one pull request. |
 | `push` | Any non-deletion branch push in a target repository | Schedule durable repository fan-out, then reevaluate open pull requests whose base ref is that branch. A base push can change the merge base, changed paths, or applicable `CODEOWNERS` without changing the pull-request head. Tag pushes and deleted refs are ignored. |
 | `push` | On the organization-policy repository's default branch: the effective policy path changed, the push was forced, or changed-path evidence was missing, malformed, or truncated | Schedule installation-wide fan-out. A complete, non-forced push that does not change the policy path is ignored. |

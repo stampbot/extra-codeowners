@@ -2406,6 +2406,31 @@ async def test_public_unselected_organization_policy_repository_has_actionable_f
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("allowed", "expected"), [("main", "success"), ("stable", "failure")])
+async def test_target_guardrail_uses_current_pull_base(
+    tmp_path: Path, allowed: str, expected: str
+) -> None:
+    # Verifies XCO-014. The evaluator receives the target read from GitHub.
+    github = FakeGitHub(changed_path="uv.lock")
+    original = github.get_file_text
+
+    async def with_guardrail(
+        installation_id: int, repository: str, path: str, **kwargs: Any
+    ) -> str | None:
+        text = await original(installation_id, repository, path, **kwargs)
+        if repository == "example/.github" and path.endswith("extra-codeowners.toml"):
+            return f'{text}\n[guardrails]\nallowed_base_branches = ["{allowed}"]\n'
+        return text
+
+    github.get_file_text = with_guardrail  # type: ignore[method-assign]
+    store = migrated_store(f"sqlite:///{tmp_path / 'target-policy.db'}")
+    await EvaluationService(settings(), github, store).evaluate_job(job(store))  # type: ignore[arg-type]
+    assert github.checks[-1]["conclusion"] == expected
+    if expected == "failure":
+        assert "base_branch_not_allowed" in github.checks[-1]["text"]
+
+
+@pytest.mark.asyncio
 async def test_empty_accessible_organization_policy_still_allows_human_approval(
     tmp_path: Path,
 ) -> None:

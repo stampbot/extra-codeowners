@@ -168,6 +168,23 @@ def evaluation(
     )
 
 
+@pytest.mark.parametrize("base_ref", [None, "Main", "feature", "release"])
+def test_target_guardrail_applies_even_to_unowned_paths(base_ref: str | None) -> None:
+    # Verifies XCO-001. Repository options cannot waive organization policy.
+    org = OrganizationPolicy(guardrails=Guardrails(allowed_base_branches=("main", "release/1")))
+    data = evaluation(
+        codeowners="",
+        org=org,
+        repo=RepositoryPolicy(enabled=True),
+        options=EvaluationOptions(allow_insecure_changes=True),
+    )
+    result = evaluate(data.model_copy(update={"base_ref": base_ref}))
+    assert result.conclusion is EvaluationConclusion.FAILURE
+    assert result.errors[0].code == "base_branch_not_allowed"
+    allowed = evaluate(data.model_copy(update={"base_ref": "release/1"}))
+    assert allowed.conclusion is EvaluationConclusion.SUCCESS
+
+
 def test_current_enrolled_app_approval_satisfies_delegated_owner_set() -> None:
     result = evaluate(evaluation(reviews=(app_review(),)))
 

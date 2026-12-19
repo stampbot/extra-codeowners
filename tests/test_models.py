@@ -43,6 +43,14 @@ def test_org_policy_parses_apps_and_guardrails_from_toml() -> None:
     assert policy.guardrails.non_delegable_paths == ("/secrets/**",)
 
 
+@pytest.mark.parametrize("branches", [[], [""], [" main"], ["refs/heads/main"], ["release/*"]])
+def test_organization_requires_literal_base_branches(branches: list[str]) -> None:
+    with pytest.raises(ValidationError, match="allowed_base_branches"):
+        OrganizationPolicy.from_toml(
+            f"schema_version = 1\n[guardrails]\nallowed_base_branches = {branches!r}"
+        )
+
+
 def test_policy_rejects_unknown_fields_and_duplicate_app_identity() -> None:
     with pytest.raises(ValidationError, match="extra_forbidden"):
         OrganizationPolicy.model_validate({"schema_version": 1, "typo": True})

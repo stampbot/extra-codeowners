@@ -59,6 +59,22 @@ def test_codeowners_pattern_matching(pattern: str, path: str, expected: bool) ->
     assert matches_pattern(pattern, path) is expected
 
 
+@pytest.mark.parametrize("ending", ["\n", "\r\n"])
+def test_parser_preserves_line_numbers_and_tab_delimiters(ending: str) -> None:
+    document = parse_codeowners(f"# Default{ending}*\t@example/team{ending}")
+    assert document.rules[0].line_number == 2
+    assert document.owners_for("README.md") == ("@example/team",)
+
+
+@pytest.mark.parametrize("separator", list("\x00\v\f\r\x1c\x1d\x1e\x85\xa0\u2028\u2029"))
+def test_parser_rejects_ambiguous_separators_even_in_comments(separator: str) -> None:
+    # Verifies XCO-001.
+    with pytest.raises(CodeownersParseError) as caught:
+        parse_codeowners(f"* @example/team\n# Example{separator}text")
+    assert caught.value.issues[0].code == "invalid_separator"
+    assert caught.value.issues[0].line_number == 2
+
+
 def test_parser_reports_all_invalid_lines_and_email_owners() -> None:
     with pytest.raises(CodeownersParseError) as caught:
         parse_codeowners(

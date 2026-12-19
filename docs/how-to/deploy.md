@@ -49,19 +49,27 @@ test "$(
 The command exits silently on success. Stop if it prints an error or exits
 nonzero.
 
-Resolve the image digest and verify that GitHub recorded provenance from this
-repository's release workflow:
+Resolve the release tag to its commit and compare the image digest with the
+immutable release asset. Require provenance from that commit on `main`
+using GitHub-hosted runners. Stop at the first failed command.
 
 ```bash
 export IMAGE_REPOSITORY='ghcr.io/stampbot/extra-codeowners'
+RELEASE_SHA="$(gh api "repos/stampbot/extra-codeowners/commits/refs/tags/v$VERSION" --jq '.sha')"
+[[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
 export IMAGE_DIGEST="$(
   docker buildx imagetools inspect "$IMAGE_REPOSITORY:$VERSION" |
     awk '$1 == "Digest:" {print $2; exit}'
 )"
 printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
+test "$(gh release download "v$VERSION" --repo stampbot/extra-codeowners \
+  --pattern image-reference.txt --output -)" = "$IMAGE_REPOSITORY@$IMAGE_DIGEST"
 gh attestation verify "oci://$IMAGE_REPOSITORY@$IMAGE_DIGEST" \
   --repo stampbot/extra-codeowners \
-  --signer-workflow stampbot/extra-codeowners/.github/workflows/release.yml
+  --signer-workflow stampbot/extra-codeowners/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --source-digest "$RELEASE_SHA" \
+  --deny-self-hosted-runners
 ```
 
 Every command must exit zero. Keep `IMAGE_DIGEST` in the deployment record and
@@ -269,6 +277,14 @@ Use current TLS protocols, disable response caching, and reject request bodies
 larger than 10 MiB before buffering. Use a lower limit only after testing real
 delivery sizes. Rate limits must still accommodate normal GitHub bursts and
 manual redelivery.
+
+Restrict the webhook route at the edge to GitHub's current
+[webhook IP ranges](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks#allow-githubs-ip-addresses)
+and refresh the list regularly. Keep signature verification enabled.
+Apply a client read deadline and buffer each complete request at the proxy
+before forwarding it. Each receiver has eight slots for reading request
+bodies. Alert on HTTP 408 and 503 responses and check GitHub's delivery
+history for events that need redelivery.
 
 Disable query-string logging for `/setup/callback`. Its one-use App
 Manifest conversion code is sensitive. With setup disabled, `/setup` returns

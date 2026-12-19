@@ -297,6 +297,11 @@ default branch, commit and root tree in one GraphQL query. It walks that
 tree separately and reads the file at the returned commit. No tree
 evidence carries over to the next job.
 
+The evaluator compares the target branch from the current pull request with
+the organization's optional [list of allowed targets](../reference/configuration.md#limit-the-branches-eligible-for-a-passing-check).
+This guard applies before accepting any owner evidence. A missing target
+cannot satisfy a configured list.
+
 The worker obtains a short-lived installation token and asks the GitHub adapter
 for authoritative evidence. It passes an immutable snapshot to the evaluator,
 then applies several publication fences:

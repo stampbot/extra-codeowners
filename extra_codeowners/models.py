@@ -142,6 +142,27 @@ class Guardrails(StrictModel):
     """Organization-enforced restrictions repositories cannot weaken."""
 
     non_delegable_paths: tuple[str, ...] = Field(default=(), max_length=100)
+    allowed_base_branches: tuple[str, ...] | None = Field(
+        default=None, min_length=1, max_length=100
+    )
+
+    @field_validator("allowed_base_branches")
+    @classmethod
+    def validate_base_branches(cls, value: tuple[str, ...] | None) -> tuple[str, ...] | None:
+        """Accept literal short branch names only, without case folding."""
+        if value is None:
+            return None
+        for branch in value:
+            if (
+                not 1 <= len(branch) <= 1024
+                or branch.startswith(("refs/", "-", "/"))
+                or branch.endswith(("/", "."))
+                or any(part in branch for part in ("..", "//", "@{"))
+                or any(part.startswith(".") or part.endswith(".lock") for part in branch.split("/"))
+                or re.search(r"[\x00-\x20\x7f~^:?*\[\\]", branch)
+            ):
+                raise ValueError("allowed_base_branches requires literal short branch names")
+        return value
 
     @field_validator("non_delegable_paths")
     @classmethod
@@ -491,6 +512,7 @@ class EvaluationInput(StrictModel):
     """Complete, network-free evidence needed for one PR evaluation."""
 
     head_sha: str
+    base_ref: str | None = None
     codeowners_text: str
     changed_files: tuple[ChangedFile, ...]
     reviews: tuple[PullRequestReview, ...] = ()

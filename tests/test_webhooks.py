@@ -52,6 +52,30 @@ def test_reviewer_assignment_is_not_review_evidence(action: str) -> None:
         assert isinstance(evaluation_job(signed(pull_payload(trigger))), JobRequest)
 
 
+@pytest.mark.parametrize("action", ["submitted", "edited"])
+@pytest.mark.parametrize("state", ["commented", "COMMENTED"])
+def test_comment_only_review_does_not_reset_check(action: str, state: str) -> None:
+    payload = {**pull_payload(action), "review": {"state": state}}
+    assert evaluation_job(signed(payload, "pull_request_review")) is None
+
+
+@pytest.mark.parametrize(
+    ("action", "review"),
+    [
+        ("submitted", {"state": "approved"}),
+        ("edited", {"state": "changes_requested"}),
+        ("dismissed", {"state": "commented"}),
+        ("edited", {"state": "unknown"}),
+        ("submitted", {"state": None}),
+        ("submitted", None),
+    ],
+)
+def test_other_review_events_still_refresh_evidence(action: str, review: object) -> None:
+    # Verifies XCO-013 and XCO-014.
+    payload = {**pull_payload(action), "review": review}
+    assert isinstance(evaluation_job(signed(payload, "pull_request_review")), JobRequest)
+
+
 def test_valid_pull_request_trigger_becomes_job() -> None:
     job = evaluation_job(signed(pull_payload()))
 

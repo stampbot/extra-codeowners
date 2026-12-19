@@ -273,6 +273,7 @@ The result for each terminal or retry condition is listed below.
 | Every owned path's owner set is satisfied and evidence remains current | Publish `success` for the evaluated head. |
 | A required human or application approval is missing or ineligible | Publish `failure` with the unresolved owner sets and paths. |
 | Checked-in policy or `CODEOWNERS` is invalid | Publish `failure` with a diagnostic. |
+| The organization restricts target branches and the evaluated target is outside the list | Publish `failure` with `base_branch_not_allowed`, even when no changed path has an owner. |
 | A deterministic evidence or complexity limit is exceeded | Publish `failure` with a diagnostic. Never truncate or skip evidence. |
 | An opinionated review or required response is malformed, GitHub evidence cannot be fetched, GitHub is rate-limited, or the database fails before a complete decision exists | Keep an existing managed check blocking and retry. Some malformed model evidence that can be classified safely produces a completed diagnostic failure. Success is never inferred. |
 | Base, head, changed-file count, or labels change during evaluation | Discard the result and queue another evaluation. |
