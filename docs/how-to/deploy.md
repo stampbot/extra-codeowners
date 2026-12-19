@@ -55,7 +55,7 @@ using GitHub-hosted runners. Stop at the first failed command.
 
 ```bash
 export IMAGE_REPOSITORY='ghcr.io/stampbot/extra-codeowners'
-RELEASE_SHA="$(gh api "repos/stampbot/extra-codeowners/commits/tags/v$VERSION" --jq '.sha')"
+RELEASE_SHA="$(gh api "repos/stampbot/extra-codeowners/commits/refs/tags/v$VERSION" --jq '.sha')"
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
 export IMAGE_DIGEST="$(
   docker buildx imagetools inspect "$IMAGE_REPOSITORY:$VERSION" |
