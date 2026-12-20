@@ -237,6 +237,11 @@ waits for discovery to finish and fetches fresh approval evidence. An
 unchanged assessment makes no Check Run write. Other authority events retain
 revoke-first fan-out.
 
+Both proofs also answer the enrollment question. A matching fingerprint
+requires a current policy, and a published failure requires a managed check.
+In either case the worker skips a second PR and check lookup. Without proof
+it checks enrollment before it queues work.
+
 Repository routes are mutable names, so each job also records the
 installation's authority epoch at enqueue time. A repository rename, transfer,
 or installation-owner change advances the epoch before rediscovery. Work under
@@ -403,9 +408,10 @@ authority discovery don't use these observations. They never grant approval.
 On a slower sweep, expired entries only identify which probes to group.
 After confirming the policy is still absent, the leader can ask GitHub for
 this App's check suites on up to 20 unchanged heads on the same branch in
-one GraphQL request. Only a complete empty result for the matching repository
-ID, name and commit replaces a REST lookup. A suite, missing result or
-ambiguous response requires the usual check listing. Rate limits still
+one GraphQL request. GitHub can create a suite even if the App never posts
+a check. For the matching repository ID, name and commit, either no suite or
+one suite with no runs replaces a REST lookup. Both listings must be complete.
+Any run, extra suite or ambiguous response requires the usual check listing. Rate limits still
 pause work. New heads and shared heads use individual lookups.
 If the batch reports GraphQL capacity at or below the recovery reserve
 percentage, or omits quota data, that leader switches to REST for the
@@ -475,6 +481,13 @@ keeps periodic repair moving, but it may borrow foreground work when there is
 nothing to recover. Every evaluation still waits for its own exact-head reset
 and any relevant authority fence. Priority changes waiting time; it never lets
 a result pass a security fence.
+
+Workers can wake before the next poll. After a webhook commits work, a
+local signal wakes the relevant workers. PostgreSQL also sends an empty
+notification to peers. Finishing an interactive head reset or an authority
+pass wakes evaluators. A signal carries no PR data and grants no lease.
+Workers always run the same claim query, even if several replicas wake at
+once. Polling covers missed signals and retries that become due over time.
 
 Authority fan-out normally revokes affected checks in its own lane, then leaves the
 follow-up evaluations and exact-head work in recovery. A real PR webhook
@@ -597,8 +610,8 @@ to foreground work or imposing provider backpressure. A direct webhook or
 promoted revocation retry wakes its installation-wide and shared repository
 fences when they cover the target branch or the target is unknown.
 A persisted base-branch hint controls scheduling, not authorization;
-publication always checks the fresh base branch. Those attempts can use the reserve to clear
-the fence before evaluation publishes. The wakeup and deferral check use the
+publication always checks the fresh base branch. Discovery for a waiting PR
+can spend the upper half of the reserve. The wakeup and deferral check use the
 shared database, so a webhook arriving during a pause cannot lose its wakeup
 when another replica finishes deferring the fence.
 New authority evidence wakes a delayed scan without resetting its progress or
@@ -606,8 +619,10 @@ stealing an active lease. A direct event or authority change arriving during a
 failed attempt also preserves an immediate retry.
 Without another arrival, persistent errors still back off.
 
-Urgent discovery for a large repository and many required revocations can still
-consume the reserve. GitHub's limits apply to all work; direct events are not
+Discovery stops when half the reserve remains (rounded down to whole
+requests). The affected PR still waits for discovery, but unrelated reviews
+and identified revocations can spend the remaining requests.
+GitHub's limits apply to all work; direct events are not
 guaranteed capacity after quota is exhausted.
 An exhausted installation waits until its recorded quota reset even when a
 direct waiter remains queued; the waiter cannot force an immediate retry with

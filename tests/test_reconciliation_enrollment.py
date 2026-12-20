@@ -270,6 +270,9 @@ async def test_batch_rate_limit_does_not_start_rest_fallback(private_key: str) -
     ("case", "rest", "queued"),
     [
         ("empty", 0, 0),
+        ("empty_suite", 0, 0),
+        ("incomplete_runs", 22, 0),
+        ("has_runs", 22, 0),
         ("managed", 1, 1),
         ("partial", 22, 0),
         ("identity", 22, 0),
@@ -294,6 +297,7 @@ async def test_expired_negatives_require_fresh_suite_evidence(
             body = json.loads(request.content)
             variables = body["variables"]
             assert variables["app"] == 7
+            assert "checkRuns(first: 1, filterBy: {checkType: ALL})" in body["query"]
             repo: dict[str, Any] = {
                 "databaseId": 102 if case == "identity" else 101,
                 "nameWithOwner": "example/project",
@@ -310,6 +314,17 @@ async def test_expired_negatives_require_fresh_suite_evidence(
                         "pageInfo": {"hasNextPage": case == "page" and k == "h0"},
                     },
                 }
+                if case in {"empty_suite", "incomplete_runs", "has_runs"}:
+                    runs = [{"id": "run"}] if case == "has_runs" else []
+                    suite = {
+                        "id": "suite",
+                        "checkRuns": {
+                            "totalCount": len(runs),
+                            "nodes": runs,
+                            "pageInfo": {"hasNextPage": case == "incomplete_runs"},
+                        },
+                    }
+                    repo[k]["checkSuites"].update(totalCount=1, nodes=[suite])
             result: dict[str, Any] = {
                 "data": {
                     "repository": repo,

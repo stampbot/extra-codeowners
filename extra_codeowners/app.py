@@ -319,6 +319,9 @@ def create_app(
             resources.push_async_callback(stop_background_tasks)
 
             if github_client is not None:
+                await resources.enter_async_context(
+                    queue_store.wakeups.active(listen=runtime.worker_enabled)
+                )
                 identity_probe = GitHubIdentityProbe(
                     github_client,
                     queue_store,

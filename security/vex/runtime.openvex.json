@@ -1,8 +1,8 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:0dc56a2f-7c71-569d-b434-fea928bb2ed9",
+  "@id": "urn:uuid:a0737b85-7e08-5ad4-902c-c143c4cf8532",
   "author": "Extra CODEOWNERS maintainers",
-  "last_updated": "2026-12-18T21:38:52Z",
+  "last_updated": "2026-12-20T17:48:46Z",
   "role": "VEX document producer",
   "statements": [
     {
@@ -1430,9 +1430,9 @@
       }
     }
   ],
-  "timestamp": "2026-12-18T21:38:52Z",
+  "timestamp": "2026-12-20T17:48:46Z",
   "tooling": "Vexcalibur + Extra CODEOWNERS runtime binding",
-  "version": 84,
+  "version": 85,
   "x_extra_codeowners_runtime": {
     "files": {
       ".dockerignore": "3f9dc9d3a79fe3085f25de88403b5563ad5c7fa7010bef94c5e55f24bd3cf691",
@@ -1456,20 +1456,20 @@
       "extra_codeowners/alembic/versions/0012_merge_candidate_recheck.py": "3dee57dfd213a4457483d8fe88efa76e5753748e469c4ee51fbdecfcc25bc874",
       "extra_codeowners/alembic/versions/0013_merge_group_lifecycle.py": "8e3fbab97df298b6efa97acccc1473ef6fd1393ea6cd92654484f3d31367831d",
       "extra_codeowners/alembic/versions/__init__.py": "c421d4569599794de9ddda269e84b775d6e8204164cb9dff2487ca86560d21ae",
-      "extra_codeowners/api_budget.py": "2fb099057e6d7935df7774bd53187c201707c32f6896c3927b9ccece5b1ce162",
-      "extra_codeowners/app.py": "4039fd66da8936dea5fe603c74aa3e4898fc87fb9394cef614eae9d990efab36",
+      "extra_codeowners/api_budget.py": "9f2e51327e7dfce297a59c155445644d056f77e7a516415ff01d269398d644ff",
+      "extra_codeowners/app.py": "17fc49bb7c49639810677a8ac7e14c1dea5b4e1371be2dd7e44b0093c5ab1d17",
       "extra_codeowners/base_evidence.py": "0f1707afceceb8606cf05771b87c23fe7693932991856c35a237063e4e190cd6",
       "extra_codeowners/build_identity.py": "5c3b38f087460fca37660ddeaa8a004d05348f8c947c04fc2444739ab7896968",
       "extra_codeowners/cli.py": "46d1bfc7b91c68647597f096d1f09d78230057bddc27a9fc6a51d527e5fddd44",
       "extra_codeowners/codeowners.py": "2d6fe4aa7265dd6c8803284e47acbd66e7a87b5a62fd7d27d6d5d61abd30b22b",
-      "extra_codeowners/database.py": "07adec6dbde26f4264221f8ccf6eba42e9b60ef0e930cfd9ce547c75b87f2909",
+      "extra_codeowners/database.py": "a0023c3cedec1a27744c1307fc1da6cf7bf2723625b1c2812e10c2b77b6c0b83",
       "extra_codeowners/database_audit.py": "d93222ffcbccafeaf5a9fca1766cae07c4e2c0d1d4f6e1eaaae74b7756f0707c",
       "extra_codeowners/database_metadata.py": "1ca6342aa8235d1a16f20ed0c358d7a335e94f49b483369d86d866f90844d830",
       "extra_codeowners/database_schema.py": "8e20e3d58085cf7804b1e0ef84e0ba52bb1519f017d50429986aee16419cd130",
       "extra_codeowners/dco.py": "8c3a0b541fe021fb9f05500ca9278306901010c219e7e1199ca5e205c138e68d",
       "extra_codeowners/discovery_cache.py": "6ab8504381c2f8b627b97d40cd8a709168c11c5f1f32fde7fca8c0be18b04d8c",
       "extra_codeowners/evaluator.py": "afab648efeb93cbe47de9006a2908036086a34c9e1091fd366f59692186e01a0",
-      "extra_codeowners/github.py": "3c0182f068a8c9988cba2b4f8c9c969e12cc7e6ba8bc5eb4743c41ec00f7e4bb",
+      "extra_codeowners/github.py": "642cd502df01e413dbbaa926539ac4d1ee161676fae493952f5d72bb391eb66a",
       "extra_codeowners/logging.py": "5752ed3873576a81bf3a122701818bd72ef2ca05ea05afb2d44a12324366fff5",
       "extra_codeowners/manifest.py": "33d42ac16b8218562f2baf6c0bc7c6664b03354bbf274cb0381e94740b76681e",
       "extra_codeowners/merge_group_work.py": "4f74648507e43c675cc85637ea22c851506b7f7bfca2dfe653aa39616603b12c",
@@ -1487,10 +1487,11 @@
       "extra_codeowners/reconciliation_sweep.py": "075cedff6f789a39b4171d2a49eb461ccffdf3fb546183fa421af588f0443d9c",
       "extra_codeowners/reconciliation_tracing.py": "08913d5ea401021de36ebc6326ded4bf4378a9ba300a7602e818e39934636413",
       "extra_codeowners/request_timing.py": "7c53fcfdec4b8a5b1cf3427c8bd354b76bc6f255ac7374540a6cae0886a48c19",
-      "extra_codeowners/service.py": "fa02727a892acc49f78e005580335878676568abeb8c8cf085ec41ee62c158a8",
+      "extra_codeowners/service.py": "ef59f5cc582ef5bc3b2c7e592855e173075aac4b5832c2d710196d2bbd2c1f8b",
       "extra_codeowners/settings.py": "0a83dfd58cf0a53df3640b07667943b0136ab693efd38e9bd00954192f47a3d2",
       "extra_codeowners/trace_context.py": "f79ca91baa1dd615c80546c66a6b370ba78ec7106dece3feb201d10250078532",
       "extra_codeowners/tracing.py": "49641dd6cb9b5b6da1e6026b90925a73eb3112d13a069afd202e741d261f76f9",
+      "extra_codeowners/wakeups.py": "2913c3516a42c3555491432e1c71c605ac4a793372d4c2fc12b173d9cb40e34a",
       "extra_codeowners/webhook_ingress.py": "e89d036f480aa44722259e1dedab59b974fb29808ca8281637d92dc9137f249b",
       "extra_codeowners/webhooks.py": "deb2cd269653933b8aaab64b11c076f3565bbfef6cbd5b75a42acef0a983bb66",
       "pyproject.toml": "df173084fc06361a680c48a40c2284c56321c107f3148b9cfb1b92d95eb3caeb",
@@ -1510,7 +1511,7 @@
       "tools/source_recipes/wheel-supplement-protobuf-7.35.1.json": "5b407c288cf74e090f4934113f9bb6f7907a37d6ccbb228321bedb0612b03c8f",
       "uv.lock": "20a1ab5998f86fe814a7af44299a8ff6fb01de073d6456625e296f30f8b94d0f"
     },
-    "review": "Checked the optional organization target list and exact base comparison in addition to the review filter, parser and logging changes. No change to build inputs, package versions, user management, native interfaces, transport, signing or encoding operations relevant to the existing statements.",
+    "review": "Reviewed the REST reserve, base refresh proofs, bounded GraphQL run listings and post-commit hints. LISTEN uses the existing psycopg/libpq stream connection settings and fixed channel names, with no webhook or job payload. No change to native dependencies, account tools, OpenSSL protocol or cipher use, certificate handling, CMS, key loading, or encoding paths.",
     "schema_version": 1
   }
 }

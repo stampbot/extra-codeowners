@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import os
 import threading
 from collections.abc import Generator, Iterator
@@ -41,6 +42,27 @@ current_revision = migrations.current_revision
 upgrade_database = migrations.upgrade_database
 
 pytestmark = pytest.mark.integration
+
+
+async def test_commit_hints_wake_peer_without_bypassing_fences(postgres_store: QueueStore) -> None:
+    # Verifies XCO-009, XCO-010 and XCO-013.
+    peer = QueueStore(postgres_url())
+    try:
+        async with postgres_store.wakeups.active(listen=False), peer.wakeups.active(listen=True):
+            await asyncio.wait_for(peer.wakeups.listening.wait(), 5)
+            changed = peer.wakeups.snapshot("invalidation")
+            postgres_store.accept_delivery("delivery", "pull_request", request())
+            await asyncio.wait_for(changed.wait(), 2)
+            assert peer.claim("early", 60, require_shared_head_ready=True) is None
+            head = peer.claim_shared_head_invalidation("head", 60, "interactive")
+            assert head is not None
+            ready = peer.wakeups.snapshot("evaluation")
+            assert postgres_store.complete_shared_head_invalidation(head)
+            await asyncio.wait_for(ready.wait(), 2)
+            assert peer.claim("ready", 60, require_shared_head_ready=True) is not None
+            assert postgres_store.claim("late", 60) is None
+    finally:
+        peer.close()
 
 
 def test_branch_fence_across_batches(postgres_store: QueueStore) -> None:

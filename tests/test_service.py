@@ -526,6 +526,34 @@ async def test_authority_worker_reserves_every_fourth_claim_for_older_work(
     store.close()
 
 
+@pytest.mark.parametrize("notify", [True, False])
+async def test_idle_worker_claims_on_signal_or_poll(tmp_path: Path, notify: bool) -> None:
+    # Verifies XCO-010 and XCO-013. The notification is never the job.
+    store = migrated_store(f"sqlite:///{tmp_path / 'wake.db'}")
+    runtime = settings().model_copy(update={"worker_poll_seconds": 10 if notify else 0.05})
+    worker = Worker(runtime, store, MagicMock(), "idle")
+    stop = asyncio.Event()
+    try:
+        async with store.wakeups.active(listen=True):
+            changed = store.wakeups.snapshot("invalidation")
+            trigger = JobRequest(2, "example/project", 3, "review", HEAD)
+            if notify:
+                store.accept_delivery("wake", "pull_request_review", trigger)
+            else:
+                store.enqueue(trigger)  # No hint; the next poll must still find it.
+            await asyncio.wait_for(worker._wait_for_work(stop, changed), 1)
+            assert changed.is_set() == notify
+            head = store.claim_shared_head_invalidation("head", 60)
+            assert head is not None
+            ready = store.wakeups.snapshot("evaluation")
+            assert store.complete_shared_head_invalidation(head)
+            await asyncio.wait_for(worker._wait_for_work(stop, ready), 1)
+            assert ready.is_set()
+            assert store.claim("idle", 60, require_shared_head_ready=True)
+    finally:
+        store.close()
+
+
 def job(store: QueueStore) -> ClaimedJob:
     store.enqueue(
         JobRequest(
@@ -2650,6 +2678,8 @@ async def test_base_fanout_keeps_confirmed_check_and_waits_for_authority(tmp_pat
     assert store.complete(initial, "test-worker")
     github.checks[:] = [github.checks[-1]]
     github.has_published_failure = AsyncMock(wraps=github.has_published_failure)  # type: ignore[method-assign]
+    github.get_pull = AsyncMock(wraps=github.get_pull)  # type: ignore[method-assign]
+    github.has_reconciliation_check = AsyncMock(wraps=github.has_reconciliation_check)  # type: ignore[method-assign]
     store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
     claimed = store.claim_authority("test-worker", 60)
     assert claimed is not None
@@ -2657,6 +2687,8 @@ async def test_base_fanout_keeps_confirmed_check_and_waits_for_authority(tmp_pat
 
     assert await worker._process_authority(claimed) == "completed"
     # A proven success never spends the failure path's check read.
+    assert github.get_pull.await_count == 2  # initial evidence and final revalidation
+    github.has_reconciliation_check.assert_not_awaited()
     github.has_published_failure.assert_not_awaited()
     assert len(github.checks) == 1
     assert store.claim_shared_head_invalidation("head-worker", 60) is None
@@ -2690,6 +2722,8 @@ async def publish_failure(github: FakeGitHub, store: QueueStore, worker: Worker)
 async def test_base_fanout_keeps_published_failure_until_recheck_differs(tmp_path: Path) -> None:
     github, store, worker = failing_pull_fanout(tmp_path)
     await publish_failure(github, store, worker)
+    github.get_pull = AsyncMock(wraps=github.get_pull)  # type: ignore[method-assign]
+    github.has_reconciliation_check = AsyncMock(wraps=github.has_reconciliation_check)  # type: ignore[method-assign]
     generation = store.shared_head_generation(2, "example/project", HEAD)
     store.enqueue_authority(AuthorityRequest(2, "example/project", "main", "push.repository_base"))
     authority = store.claim_authority("test-worker", 60)
@@ -2698,6 +2732,8 @@ async def test_base_fanout_keeps_published_failure_until_recheck_differs(tmp_pat
     assert await worker._process_authority(authority) == "completed"
 
     # Fan-out neither resets the check nor schedules an exact-head reset.
+    assert github.get_pull.await_count == 1
+    github.has_reconciliation_check.assert_not_awaited()
     assert len(github.checks) == 1
     assert store.claim_shared_head_invalidation("head-worker", 60) is None
     assert store.shared_head_generation(2, "example/project", HEAD) == generation
@@ -2926,15 +2962,16 @@ async def test_changed_or_unprovable_base_inputs_revoke_before_evaluation(
             return "schema_version = 1\nenabled = false\n"
         return await original_file(installation_id, repository, path, **kwargs)
 
-    observed_pulls = 0
+    # Move the head after collecting paths, independent of enrollment read count.
+    files = AsyncMock(wraps=github.get_pull_files)
+    if change == "head_moves":
+        github.get_pull_files = files  # type: ignore[method-assign]
 
     async def changed_pull(installation_id: int, repository: str, number: int) -> dict[str, Any]:
-        nonlocal observed_pulls
-        observed_pulls += 1
         pull = await original_pull(installation_id, repository, number)
         if change == "labels":
             pull["labels"] = []
-        if change == "head_moves" and observed_pulls >= 3:
+        if change == "head_moves" and files.await_count:
             pull["head"]["sha"] = "d" * 40
         return pull
 

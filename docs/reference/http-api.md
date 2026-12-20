@@ -220,7 +220,8 @@ one whose entry was evicted. The cache retains no history of evicted keys.
 
 When a shared admission guard denies a request, its span records
 `github.quota.deferred_reason` before it ends. Values are `reserve` (the
-interactive reserve would be consumed), `exhausted` (the known balance is
+background scan reached its limit), `interactive_reserve` (discovery for a
+waiting PR reached its limit), `exhausted` (the known balance is
 zero), `probe_pending` (a new/reset window's recovery probe is still
 outstanding), or `provider_backpressure` (a previously recorded provider pause
 is still active). The latter applies to every lane and to streamed, GraphQL

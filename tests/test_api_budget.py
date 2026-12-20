@@ -576,6 +576,30 @@ def test_two_peers_cannot_refund_same_receipt_twice(budget_store: QueueStore) ->
         assert row is not None and row.remaining == 90
 
 
+async def test_direct_discovery_preserves_capacity_for_reviews_and_revocations(
+    budget_store: QueueStore,
+) -> None:
+    # Verifies XCO-019. Local admission isn't a provider-wide pause.
+    first = RecoveryApiBudget(budget_store)
+    first.observe(17, quota(11))
+    peer = QueueStore(budget_store.engine.url.render_as_string(hide_password=False))
+    second = RecoveryApiBudget(peer)
+    try:
+        with request_lane("authority", direct_discovery=True):
+            await asyncio.to_thread(first.admit, 17, recovery=False)
+            with pytest.raises(RecoveryBudgetDeferredError) as denied:
+                await asyncio.to_thread(second.admit, 17, recovery=False)
+            assert denied.value.reason == "interactive_reserve"
+            with request_lane("authority"):  # identified revocation
+                second.admit(17, recovery=False)
+            with pytest.raises(RecoveryBudgetDeferredError):
+                first.admit(17, recovery=False)
+        first.admit(17, recovery=False)
+        assert not peer.provider_is_backpressured(17)
+    finally:
+        peer.close()
+
+
 def test_two_replicas_share_atomic_reserve(budget_store: QueueStore) -> None:
     peer = QueueStore(budget_store.engine.url.render_as_string(hide_password=False))
     first, second = RecoveryApiBudget(budget_store), RecoveryApiBudget(peer)
