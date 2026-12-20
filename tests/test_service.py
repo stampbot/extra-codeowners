@@ -2962,15 +2962,16 @@ async def test_changed_or_unprovable_base_inputs_revoke_before_evaluation(
             return "schema_version = 1\nenabled = false\n"
         return await original_file(installation_id, repository, path, **kwargs)
 
-    observed_pulls = 0
+    # Move the head after collecting paths, independent of enrollment read count.
+    files = AsyncMock(wraps=github.get_pull_files)
+    if change == "head_moves":
+        github.get_pull_files = files  # type: ignore[method-assign]
 
     async def changed_pull(installation_id: int, repository: str, number: int) -> dict[str, Any]:
-        nonlocal observed_pulls
-        observed_pulls += 1
         pull = await original_pull(installation_id, repository, number)
         if change == "labels":
             pull["labels"] = []
-        if change == "head_moves" and observed_pulls >= 3:
+        if change == "head_moves" and files.await_count:
             pull["head"]["sha"] = "d" * 40
         return pull
 
