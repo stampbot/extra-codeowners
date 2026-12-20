@@ -2866,7 +2866,7 @@ class Worker:
         # A fence blocking a direct event or promoted revocation retry may use
         # the reserve. Recheck the durable queue on every attempt and replica.
         direct = await asyncio.to_thread(self.store.authority_has_direct_waiter, job)
-        with request_lane("authority" if direct else "recovery"):
+        with request_lane("authority" if direct else "recovery", direct_discovery=direct):
             await self._discover_authority(job)
 
     async def _discover_authority(self, job: ClaimedAuthorityJob) -> None:
@@ -3015,23 +3015,9 @@ class Worker:
         async def revoke(request: JobRequest) -> None:
             async with semaphore:
                 try:
-                    # The leased repository authority row remains the durable
-                    # retry record while enrollment is checked. Don't create
-                    # two more jobs to repeat a confirmed absence of policy.
-                    if not await self.evaluator.authority_followup_required(
-                        request, policy_present=policy_present
-                    ):
-                        log.debug(
-                            "authority_unenrolled_skipped",
-                            repository=request.repository_full_name,
-                            pull_number=request.pull_number,
-                        )
-                        return
-                    # Queue before revocation: it may discover and queue a
-                    # newer head, which this listed-head request must not replace.
+                    fingerprint = None
+                    failure_published = False
                     if request.reason == "push.repository_base":
-                        fingerprint = None
-                        failure_published = False
                         try:
                             fingerprint = await self.evaluator.base_refresh_fingerprint(
                                 request, preserving_sources
@@ -3046,6 +3032,24 @@ class Worker:
                             # Failed preflight is not permission to retain a
                             # result. Still try the normal fast revocation.
                             pass
+                    # A matching fingerprint required a fresh policy, and a
+                    # published failure required a fresh managed check. Either
+                    # proves enrollment without repeating pull and check reads.
+                    if (
+                        fingerprint is None
+                        and not failure_published
+                        and not await self.evaluator.authority_followup_required(
+                            request, policy_present=policy_present
+                        )
+                    ):
+                        log.debug(
+                            "authority_unenrolled_skipped",
+                            repository=request.repository_full_name,
+                            pull_number=request.pull_number,
+                        )
+                        return
+                    # Queue before revocation, which may discover a newer head.
+                    if request.reason == "push.repository_base":
                         if await asyncio.to_thread(
                             self.store.enqueue_base_recheck,
                             request,
@@ -3307,7 +3311,10 @@ class Worker:
                 owner,
                 str(error),
                 error.retry_after_seconds,
-                preserve_direct_wakeup=not isinstance(error, ProviderQuotaExhaustedError),
+                # A waiter can lift a background pause, but not the floor
+                # that already applies to discovery on behalf of that waiter.
+                preserve_direct_wakeup=not isinstance(error, ProviderQuotaExhaustedError)
+                and error.reason != "interactive_reserve",
             )
             log.info(
                 "authority_discovery_deferred_for_recovery_budget",
@@ -3412,11 +3419,21 @@ class Worker:
             done.set()
             await asyncio.gather(heartbeat)
 
-    async def _wait_for_work(self, stop: asyncio.Event) -> None:
+    async def _wait_for_work(self, stop: asyncio.Event, changed: asyncio.Event) -> None:
         """Sleep between empty durable claims without delaying shutdown."""
-        if not stop.is_set():
-            with suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), self.settings.worker_poll_seconds)
+        if stop.is_set() or changed.is_set():
+            return
+        waits = [asyncio.create_task(event.wait()) for event in (stop, changed)]
+        try:
+            await asyncio.wait(
+                waits,
+                timeout=self.settings.worker_poll_seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        finally:
+            for wait in waits:
+                wait.cancel()
+            await asyncio.gather(*waits, return_exceptions=True)
 
     async def _run_invalidation_slot(
         self,
@@ -3431,6 +3448,7 @@ class Worker:
             ("recovery", "interactive") if recovery_first else ("interactive", "recovery")
         )
         while not stop.is_set():
+            changed = self.store.wakeups.snapshot("invalidation")
             try:
                 job = None
                 for work_class in classes:
@@ -3467,12 +3485,13 @@ class Worker:
                 raise
             except Exception:
                 log.exception("shared_head_invalidation_slot_failed", slot=slot)
-            await self._wait_for_work(stop)
+            await self._wait_for_work(stop, changed)
 
     async def _run_foreground_slot(self, stop: asyncio.Event, slot: int) -> None:
         """Run webhook-triggered evaluations without consuming recovery capacity."""
         owner = self._slot_owner("foreground", slot)
         while not stop.is_set():
+            changed = self.store.wakeups.snapshot("evaluation")
             try:
                 job = await asyncio.to_thread(
                     self.store.claim,
@@ -3500,12 +3519,13 @@ class Worker:
                 raise
             except Exception:
                 log.exception("foreground_evaluation_slot_failed", slot=slot)
-            await self._wait_for_work(stop)
+            await self._wait_for_work(stop, changed)
 
     async def _run_recovery_slot(self, stop: asyncio.Event, slot: int) -> None:
         """Keep missed-webhook recovery moving, borrowing foreground work when idle."""
         owner = self._slot_owner("recovery", slot)
         while not stop.is_set():
+            changed = self.store.wakeups.snapshot("evaluation")
             try:
                 job = await asyncio.to_thread(
                     self.store.claim,
@@ -3541,13 +3561,14 @@ class Worker:
                 raise
             except Exception:
                 log.exception("recovery_evaluation_slot_failed", slot=slot)
-            await self._wait_for_work(stop)
+            await self._wait_for_work(stop, changed)
 
     async def _run_authority_slot(self, stop: asyncio.Event, slot: int) -> None:
         """Run coalesced authority fan-out independently from PR evaluation."""
         slot_owner = self._slot_owner("authority", slot)
         claim_sequence = 0
         while not stop.is_set():
+            changed = self.store.wakeups.snapshot("authority")
             try:
                 # Deferrals reuse generation and attempt counters. Persist a
                 # fresh nonce in the existing 128-character lease owner.
@@ -3589,7 +3610,7 @@ class Worker:
                 raise
             except Exception:
                 log.exception("authority_fanout_slot_failed", slot=slot)
-            await self._wait_for_work(stop)
+            await self._wait_for_work(stop, changed)
 
     async def _observe_waits(
         self, previous: set[tuple[str, str, str]]

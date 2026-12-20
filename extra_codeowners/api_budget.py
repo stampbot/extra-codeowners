@@ -25,8 +25,14 @@ from extra_codeowners.database import (
 )
 
 REQUEST_LANE: ContextVar[str] = ContextVar("github_request_lane", default="interactive")
+_DIRECT_DISCOVERY: ContextVar[bool] = ContextVar("direct_discovery", default=False)
 BudgetDeferralReason = Literal[
-    "reserve", "exhausted", "probe_pending", "provider_backpressure", "unspecified"
+    "reserve",
+    "interactive_reserve",
+    "exhausted",
+    "probe_pending",
+    "provider_backpressure",
+    "unspecified",
 ]
 QuotaHeaderIssue = Literal[
     "missing_resource",
@@ -40,14 +46,16 @@ QuotaHeaderIssue = Literal[
 
 
 @contextmanager
-def request_lane(lane: str) -> Iterator[None]:
+def request_lane(lane: str, *, direct_discovery: bool = False) -> Iterator[None]:
     """Carry the worker lane into paginated requests and child tasks."""
     if lane not in {"interactive", "recovery", "authority"}:
         raise ValueError("unknown GitHub request lane")
     token = REQUEST_LANE.set(lane)
+    discovery = _DIRECT_DISCOVERY.set(direct_discovery)
     try:
         yield
     finally:
+        _DIRECT_DISCOVERY.reset(discovery)
         REQUEST_LANE.reset(token)
 
 
@@ -59,6 +67,7 @@ class RecoveryBudgetDeferredError(Exception):
     ) -> None:
         if reason not in {
             "reserve",
+            "interactive_reserve",
             "exhausted",
             "probe_pending",
             "provider_backpressure",
@@ -203,10 +212,19 @@ class RecoveryApiBudget:
             now = utcnow()
             if _utc(row.reset_at) > now and row.request_limit > 0:
                 reserve = math.ceil(row.request_limit * self.reserve_percent / 100)
-                if row.remaining == 0 or (recovery and row.remaining <= reserve):
+                # A direct waiter can promote a whole repository scan. Give it
+                # half the reserve, keeping the rest for reviews and revocations.
+                # asyncio.to_thread propagates the lane context to admission.
+                direct = _DIRECT_DISCOVERY.get() and not recovery
+                floor = reserve if recovery else (reserve // 2 if direct else 0)
+                if row.remaining <= floor:
                     delay = math.ceil((_utc(row.reset_at) - now).total_seconds()) + 1
                     exhausted = row.remaining == 0
-                    reason = "exhausted" if exhausted else "reserve"
+                    reason = (
+                        "exhausted"
+                        if exhausted
+                        else ("interactive_reserve" if direct else "reserve")
+                    )
                 else:
                     row.remaining = max(0, row.remaining - 1)
                     row.accounting_revision += 1

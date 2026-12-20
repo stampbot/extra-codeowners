@@ -480,6 +480,22 @@ async def test_direct_delivery_wakes_deferred_discovery_and_uses_reserved_quota(
 
 
 @pytest.mark.asyncio
+async def test_direct_waiter_cannot_spin_at_interactive_floor(tmp_path: Path) -> None:
+    store, github, _, worker = authority_fixture(tmp_path)
+    store.enqueue(JobRequest(2, "example/project", 3, "review", HEAD))
+    github.list_open_pulls.side_effect = RecoveryBudgetDeferredError(
+        600, reason="interactive_reserve"
+    )
+    job = store.claim_authority("worker", 60)
+    assert job is not None
+    assert await worker._process_authority(job) == "budget_deferred"
+    assert store.claim_authority("peer", 60) is None
+    assert store.claim("peer", 60) is None
+    assert not store.provider_is_backpressured(2)
+    store.close()
+
+
+@pytest.mark.asyncio
 async def test_direct_delivery_during_discovery_deferral_is_not_lost(tmp_path: Path) -> None:
     store, github, _, worker = authority_fixture(tmp_path)
 

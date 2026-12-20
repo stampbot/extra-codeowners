@@ -714,12 +714,12 @@ Background discovery honors the recovery reserve. When it pauses, the repository
 fence stays pending without creating duplicate evaluations or marking the
 installation as rate limited. Look for
 `authority_discovery_deferred_for_recovery_budget` in the logs. A direct webhook
-or promoted revocation retry wakes its pending installation-wide,
-shared repository fences so they can use reserved
-quota. Once discovery identifies a PR needing revocation, revocation can also
-use the reserve. Provider limits still stop every lane. A large repository
-blocking direct work or many required revocations can therefore exhaust quota;
-the reserve is not an unconditional latency guarantee.
+or promoted revocation retry wakes discovery for the branches it needs.
+With the default 20% reserve, that discovery can continue until 10% of the
+installation's quota remains. At that point the log shows
+`budget_deferred_reason=interactive_reserve`. The PR still waits, but
+unrelated reviews and identified revocations can use the last 10%.
+Provider limits still stop every lane.
 When the recorded quota reaches zero, discovery keeps the reset deadline even
 with direct work queued. The client reports this through
 `authority_discovery_deferred_for_provider_rate_limit` with

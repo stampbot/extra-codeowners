@@ -52,6 +52,7 @@ from extra_codeowners.database_metadata import utcnow as utcnow
 from extra_codeowners.database_schema import validate_database_schema_contract
 from extra_codeowners.merge_queue import MergeGroupTrigger
 from extra_codeowners.trace_context import TrustedTraceContext
+from extra_codeowners.wakeups import WorkerWakeups
 
 SCHEMA_VERSION = 12
 DATABASE_MIGRATION_HEAD = "0013_merge_group_lifecycle"
@@ -882,6 +883,7 @@ class QueueStore:
             **engine_options,
         )
         self._sessions = sessionmaker(self.engine, expire_on_commit=False)
+        self.wakeups = WorkerWakeups(self.engine, connect_args)
         self._lock_engine: Engine | None = None
         if self.engine.dialect.name == "postgresql":
             # Advisory locks must never return to a reusable connection pool:
@@ -2081,6 +2083,12 @@ class QueueStore:
                                 )
                         elif isinstance(request, MergeGroupTrigger):
                             _enqueue_merge_group(session, request)
+                    if isinstance(request, JobRequest):
+                        self.wakeups.committed(
+                            "invalidation" if request.head_sha_hint else "evaluation"
+                        )
+                    elif isinstance(request, AuthorityRequest):
+                        self.wakeups.committed("authority")
                     return DeliveryAcceptance(
                         accepted=True,
                         shared_head_generation=shared_head_generation,
@@ -2600,7 +2608,10 @@ class QueueStore:
                     last_error=None,
                 )
             )
-            return getattr(result, "rowcount", 0) == 1
+            completed = getattr(result, "rowcount", 0) == 1
+        if completed and job.work_class == WORK_CLASS_INTERACTIVE:
+            self.wakeups.committed("evaluation")
+        return completed
 
     def fail_shared_head_invalidation(
         self,
@@ -3161,7 +3172,8 @@ class QueueStore:
                 row.last_error = None
             else:
                 session.delete(row)
-            return True
+        self.wakeups.committed("evaluation")
+        return True
 
     def fail_authority(
         self,

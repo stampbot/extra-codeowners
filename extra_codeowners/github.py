@@ -603,19 +603,37 @@ class _PinnedFiles:
 MAX_CHECK_PROBES: Final = 20
 
 
-def _empty_app_suites(value: object, sha: str) -> bool:
+def _complete_nodes(connection: object) -> list[Any] | None:
+    if not isinstance(connection, dict):
+        return None
+    nodes = connection.get("nodes")
+    page = connection.get("pageInfo")
+    if (
+        not isinstance(nodes, list)
+        or type(connection.get("totalCount")) is not int
+        or connection["totalCount"] != len(nodes)
+        or not isinstance(page, dict)
+        or page.get("hasNextPage") is not False
+    ):
+        return None
+    return nodes
+
+
+def _no_app_runs(value: object, sha: str) -> bool:
     if not isinstance(value, dict) or value.get("oid") != sha:
         return False
-    suites = value.get("checkSuites")
-    if not isinstance(suites, dict):
-        return False
-    page = suites.get("pageInfo")
+    suites = _complete_nodes(value.get("checkSuites"))
+    if suites == []:
+        return True
+    # GitHub can create a suite even when the App never publishes a run.
+    # Don't infer absence from a truncated suite or just the latest runs.
     return (
-        type(suites.get("totalCount")) is int
-        and suites["totalCount"] == 0
-        and suites.get("nodes") == []
-        and isinstance(page, dict)
-        and page.get("hasNextPage") is False
+        suites is not None
+        and len(suites) == 1
+        and isinstance(suites[0], dict)
+        and isinstance(suites[0].get("id"), str)
+        and bool(suites[0]["id"])
+        and _complete_nodes(suites[0].get("checkRuns")) == []
     )
 
 
@@ -2746,7 +2764,7 @@ class GitHubClient:
     async def heads_without_app_suites(
         self, installation_id: int, repository: str, repository_id: int, heads: tuple[str, ...]
     ) -> frozenset[str]:
-        """Only a complete empty suite listing can replace the REST absence probe."""
+        """Only complete evidence of no App runs replaces the REST absence probe."""
         if not 2 <= len(heads) <= MAX_CHECK_PROBES or self.app_id > 2**31 - 1:
             return frozenset()
         if self._suite_probe_resume.get(installation_id, 0) > time.monotonic():
@@ -2759,7 +2777,8 @@ class GitHubClient:
         fields = " ".join(
             f"{key}: object(oid: ${key}) {{ oid ... on Commit {{ "
             "checkSuites(first: 1, filterBy: {appId: $app}) { "
-            "totalCount nodes { id } pageInfo { hasNextPage } } } }"
+            "totalCount nodes { id checkRuns(first: 1, filterBy: {checkType: ALL}) { "
+            "totalCount nodes { id } pageInfo { hasNextPage } } } pageInfo { hasNextPage } } } }"
             for key in variables
         )
         query = (
@@ -2802,9 +2821,7 @@ class GitHubClient:
             or repo["nameWithOwner"].lower() != repository.lower()
         ):
             return frozenset()
-        return frozenset(
-            sha for key, sha in variables.items() if _empty_app_suites(repo.get(key), sha)
-        )
+        return frozenset(sha for key, sha in variables.items() if _no_app_runs(repo.get(key), sha))
 
     async def has_reconciliation_check(
         self,
