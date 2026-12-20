@@ -5,6 +5,7 @@ import json
 import threading
 import time
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -230,11 +231,20 @@ async def test_lifespan_startup_failure_stops_tasks_and_closes_owned_resources(
     github_clients: list[Any] = []
     manifests: list[Any] = []
 
+    @asynccontextmanager
+    async def notifications(*, listen: bool) -> AsyncIterator[None]:
+        assert not listen  # This process accepts webhooks but has no workers.
+        try:
+            yield
+        finally:
+            cleanup.append("notifications")
+
     class OwnedStore:
         def __init__(self, database_url: str, *, postgres_tls_mode: PostgresTlsMode) -> None:
             del database_url
             assert postgres_tls_mode == "verify-full"
             self.engine = SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+            self.wakeups = SimpleNamespace(active=notifications)
             stores.append(self)
 
         def initialize(self) -> None:
@@ -296,7 +306,7 @@ async def test_lifespan_startup_failure_stops_tasks_and_closes_owned_resources(
     assert len(stores) == len(github_clients) == len(manifests) == 1
     assert app.state.stop.is_set()
     assert app.state.github_identity_task.done()
-    assert cleanup == ["manifest", "github", "store"]
+    assert cleanup == ["notifications", "manifest", "github", "store"]
 
 
 def webhook_headers(body: bytes, delivery: str = "delivery-1") -> dict[str, str]:
