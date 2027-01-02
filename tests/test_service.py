@@ -171,8 +171,10 @@ def install_authority_page_bridge(github: Any) -> None:
 
 
 class EnrolledAuthorityEvaluator:
-    async def base_refresh_fingerprint(self, request: JobRequest, sources: Any) -> None:
-        return None
+    async def base_refresh_fingerprints(
+        self, requests: tuple[JobRequest, ...], sources: Any, slots: asyncio.Semaphore
+    ) -> list[None]:
+        return [None] * len(requests)
 
     async def base_refresh_failure_published(self, request: JobRequest) -> bool:
         return False
@@ -2696,6 +2698,120 @@ async def test_base_fanout_keeps_confirmed_check_and_waits_for_authority(tmp_pat
     assert evaluation is not None and evaluation.keeps_published_check
     await worker.evaluator.evaluate_job(evaluation)
     assert [check["status"] for check in github.checks[1:]] == ["completed"]
+
+
+# Verifies XCO-001, XCO-014, XCO-018.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["none", "moved", "failed", "limited", "changed_pr"])
+async def test_base_refresh_brackets_each_live_branch_independently(
+    change: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    github = FakeGitHub(changed_path="uv.lock")
+    store = MagicMock(spec=QueueStore)
+    store.base_recheck_fingerprint.side_effect = lambda job: str(job.pull_number)
+    evaluator = EvaluationService(settings(), github, store)  # type: ignore[arg-type]
+    # Different fingerprints make an out-of-order match visible.
+    monkeypatch.setattr(
+        service_module, "base_evidence_fingerprint", lambda **values: next(iter(values["labels"]))
+    )
+    pulls: list[int] = []
+    refs: list[str] = []
+    original_pull = github.get_pull
+
+    async def read_pull(i: int, repo: str, number: int) -> dict[str, Any]:
+        pull = await original_pull(i, repo, number)
+        pull["base"]["ref"] = "release" if number == 2 else "main"
+        pull["labels"] = [{"name": str(number)}]
+        if number == 3 and number in pulls and change == "changed_pr":
+            pull["head"]["sha"] = "f" * 40
+        pulls.append(number)
+        return pull
+
+    async def read_ref(i: int, repo: str, ref: str) -> str:
+        refs.append(ref)
+        if ref == "main" and refs.count(ref) == 2:
+            assert pulls.count(1) == pulls.count(3) == 2
+            if change == "moved":
+                return "e" * 40
+            if change == "failed":
+                raise GitHubError("unavailable")
+            if change == "limited":
+                raise GitHubRateLimitError(429, "GET", "/ref", "limited", 61)
+        return BASE
+
+    monkeypatch.setattr(github, "get_pull", read_pull)
+    monkeypatch.setattr(github, "get_branch_head", read_ref)
+    jobs = tuple(
+        JobRequest(2, "example/project", n, "push.repository_base", HEAD, base_ref_hint="main")
+        for n in (1, 2, 3)
+    )
+    policy = await github.get_file_text(2, "example/project", "extra-codeowners.toml")
+    proofs = await evaluator.base_refresh_fingerprints(
+        jobs, AsyncMock(return_value=(policy, "* @example/team")), asyncio.Semaphore(3)
+    )
+    assert sorted(refs) == ["main", "main", "release", "release"]
+    assert sorted(pulls) == [1, 1, 2, 2, 3, 3]
+    assert proofs[1] == "2"
+    if change in {"limited", "failed"}:
+        error = GitHubRateLimitError if change == "limited" else GitHubError
+        assert isinstance(proofs[0], error) and isinstance(proofs[2], error)
+    else:
+        assert proofs[0] == (None if change == "moved" else "1")
+        assert proofs[2] == ("3" if change == "none" else None)
+
+
+# Verifies XCO-009, XCO-018.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("deferred", [False, True])
+async def test_base_refresh_shares_slots_and_checkpoints_in_order(
+    deferred: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = settings()
+    runtime.authority_fanout_concurrency = 2
+    store = MagicMock(spec=QueueStore)
+    store.base_recheck_fingerprint.return_value = "a" * 64
+    store.enqueue_base_recheck.return_value = True
+    monkeypatch.setattr(service_module, "base_evidence_fingerprint", lambda **kwargs: "a" * 64)
+    github = FakeGitHub(changed_path="uv.lock")
+    pulls = [{"number": n, "head": {"sha": HEAD}, "base": {"ref": "main"}} for n in range(1, 8)]
+    monkeypatch.setattr(github, "list_open_pulls", AsyncMock(return_value=pulls), raising=False)
+    refs = AsyncMock(return_value=BASE)
+    monkeypatch.setattr(github, "get_branch_head", refs)
+    active = peak = 0
+    original_pull = github.get_pull
+    visited: list[int] = []
+
+    async def read_pull(i: int, repo: str, number: int) -> dict[str, Any]:
+        nonlocal active, peak
+        visited.append(number)
+        active += 1
+        peak = max(peak, active)
+        try:
+            await asyncio.sleep(0)
+            if deferred and number == 2:
+                raise RecoveryBudgetDeferredError(60)
+            return await original_pull(i, repo, number)
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(github, "get_pull", read_pull)
+    evaluator = EvaluationService(runtime, github, store)  # type: ignore[arg-type]
+    worker = Worker(runtime, store, evaluator, "worker")
+    job = ClaimedAuthorityJob(
+        1, 2, "example/project", "main", "push.repository_base", 1, 0, "worker"
+    )
+    if deferred:
+        with pytest.raises(RecoveryBudgetDeferredError):
+            await worker._discover_authority(job)
+        assert store.advance_authority_cursor.call_count == 1
+        assert store.advance_authority_cursor.call_args.args[1] == 1
+        assert 7 not in visited
+    else:
+        await worker._discover_authority(job)
+        assert sorted(visited) == sorted(list(range(1, 8)) * 2)
+        assert refs.await_count == 8  # two fresh observations for each of four groups
+        assert store.enqueue_base_recheck.call_count == 7
+    assert peak <= 2
 
 
 def failing_pull_fanout(tmp_path: Path) -> tuple[FakeGitHub, QueueStore, Worker]:

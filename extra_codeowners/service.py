@@ -14,6 +14,7 @@ from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from itertools import batched
 from typing import Any, Final, Literal
 
 import structlog
@@ -149,6 +150,15 @@ class BaseRecheckChangedError(RuntimeError):
 class _Assessment:
     result: EvaluationResult
     base_fingerprint: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _BaseRefreshCandidate:
+    request: JobRequest
+    expected: str
+    pull: dict[str, Any]
+    base_ref: str
+    count: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -1418,12 +1428,9 @@ class EvaluationService:
             raise GitHubError("pull request or merge queue entry changed during evaluation")
         return MergeCandidateAssessment(identity, result)
 
-    async def base_refresh_fingerprint(
-        self,
-        job: JobRequest,
-        sources: Callable[[str, str], Awaitable[tuple[str | None, str | None]]],
-    ) -> str | None:
-        """Prove a base update left a previously successful assessment's inputs unchanged."""
+    async def _base_refresh_candidate(self, job: JobRequest) -> _BaseRefreshCandidate | None:
+        if job.reason != "push.repository_base":
+            return None
         expected = await asyncio.to_thread(self.store.base_recheck_fingerprint, job)
         if expected is None:
             return None
@@ -1433,24 +1440,30 @@ class EvaluationService:
         if not _open_on_listed_head(job, pull):
             return None
         base = _required_object(pull.get("base"), "pull_request.base")
-        repository = _required_object(base.get("repo"), "pull_request.base.repo")
         base_ref = _required_string(base.get("ref"), "base.ref")
         count = _required_nonnegative_int(pull.get("changed_files"), "changed_files")
         if count >= MAX_PULL_FILES:
             return None
-        revision = await self.github.get_branch_head(
-            job.installation_id, job.repository_full_name, base_ref
-        )
+        return _BaseRefreshCandidate(job, expected, pull, base_ref, count)
+
+    async def _matches_base_refresh(
+        self,
+        candidate: _BaseRefreshCandidate,
+        revision: str,
+        sources: Callable[[str, str], Awaitable[tuple[str | None, str | None]]],
+    ) -> bool:
+        job, pull = candidate.request, candidate.pull
+        base_ref, count = candidate.base_ref, candidate.count
         text, codeowners = await sources(base_ref, revision)
         if text is None or codeowners is None:
-            return None
+            return False
         try:
             policy = RepositoryPolicy.from_toml(text)
             files = await self.github.get_pull_files(
                 job.installation_id, job.repository_full_name, job.pull_number
             )
             if len(files) != count:
-                return None
+                return False
             author_identity = (
                 self._pull_request_author_identity(pull)
                 if policy.allow_author_as_codeowner
@@ -1467,34 +1480,93 @@ class EvaluationService:
                 allow_insecure_changes=self.settings.allow_insecure_changes,
                 policy_path=self.settings.policy_path,
             )
-            if fingerprint != expected:
-                return None
+            if fingerprint != candidate.expected:
+                return False
             current = await self.github.get_pull(
                 job.installation_id, job.repository_full_name, job.pull_number
             )
             current_base = _required_object(current.get("base"), "base")
             current_head = _required_object(current.get("head"), "head")
             current_repository = _required_object(current_base.get("repo"), "base.repo")
-            if (
-                current.get("state") != "open"
-                or current_head.get("sha") != job.head_sha_hint
-                or current_base.get("ref") != base_ref
-                or current.get("changed_files") != count
-                or current_repository.get("full_name") != repository.get("full_name")
-                or _label_names(current) != _label_names(pull)
-                or (
-                    policy.allow_author_as_codeowner
-                    and self._pull_request_author_identity(current) != author_identity
+            return (
+                current.get("state") == "open"
+                and current_head.get("sha") == job.head_sha_hint
+                and current_base.get("ref") == base_ref
+                and current.get("changed_files") == count
+                and current_repository.get("full_name") == pull["base"]["repo"]["full_name"]
+                and _label_names(current) == _label_names(pull)
+                and (
+                    not policy.allow_author_as_codeowner
+                    or self._pull_request_author_identity(current) == author_identity
                 )
-                or await self.github.get_branch_head(
-                    job.installation_id, job.repository_full_name, base_ref
-                )
-                != revision
-            ):
-                return None
-            return fingerprint
+            )
         except (ValidationError, ValueError, PullRequestTooLargeError):
-            return None
+            return False
+
+    async def base_refresh_fingerprints(
+        self,
+        requests: tuple[JobRequest, ...],
+        sources: Callable[[str, str], Awaitable[tuple[str | None, str | None]]],
+        slots: asyncio.Semaphore,
+    ) -> list[str | None | BaseException]:
+        """Bracket a bounded group of independent PR proofs with fresh branch reads.
+
+        Group by the live base, never the listing hint. Neither observation
+        survives this group. Keep errors in PR order for the authority cursor.
+        """
+
+        async def prepare(job: JobRequest) -> _BaseRefreshCandidate | None:
+            async with slots:
+                return await self._base_refresh_candidate(job)
+
+        async def compare(item: _BaseRefreshCandidate, revision: str) -> bool:
+            async with slots:
+                return await self._matches_base_refresh(item, revision, sources)
+
+        async def branch(key: tuple[int, str, str]) -> str:
+            async with slots:
+                return await self.github.get_branch_head(*key)
+
+        candidates = await asyncio.gather(
+            *(prepare(job) for job in requests), return_exceptions=True
+        )
+        groups: dict[tuple[int, str, str], list[tuple[int, _BaseRefreshCandidate]]] = {}
+        results: list[str | None | BaseException] = [None] * len(requests)
+        for index, candidate in enumerate(candidates):
+            if isinstance(candidate, _BaseRefreshCandidate):
+                job = candidate.request
+                key = (job.installation_id, job.repository_full_name, candidate.base_ref)
+                groups.setdefault(key, []).append((index, candidate))
+            else:
+                results[index] = candidate
+
+        async def verify(
+            key: tuple[int, str, str], group: list[tuple[int, _BaseRefreshCandidate]]
+        ) -> None:
+            revision = await branch(key)
+            matches = await asyncio.gather(
+                *(compare(item, revision) for _, item in group),
+                return_exceptions=True,
+            )
+            confirmed = []
+            for (index, item), match in zip(group, matches, strict=True):
+                if isinstance(match, BaseException):
+                    results[index] = match
+                elif match:
+                    confirmed.append((index, item.expected))
+            if confirmed and await branch(key) == revision:
+                for index, expected in confirmed:
+                    results[index] = expected
+
+        outcomes = await asyncio.gather(
+            *(verify(key, group) for key, group in groups.items()), return_exceptions=True
+        )
+        for group, outcome in zip(groups.values(), outcomes, strict=True):
+            if isinstance(outcome, BaseException):
+                for index, _ in group:
+                    if results[index] is None:
+                        results[index] = outcome
+        return results
 
     async def base_refresh_failure_published(self, job: JobRequest) -> bool:
         """Report whether a base update reached a head that already shows its failure.
@@ -3012,16 +3084,16 @@ class Worker:
                         raise
                 return policies[base_ref]
 
-        async def revoke(request: JobRequest) -> None:
+        async def revoke(request: JobRequest, proof: str | None | BaseException = None) -> None:
             async with semaphore:
                 try:
                     fingerprint = None
                     failure_published = False
                     if request.reason == "push.repository_base":
                         try:
-                            fingerprint = await self.evaluator.base_refresh_fingerprint(
-                                request, preserving_sources
-                            )
+                            if isinstance(proof, BaseException):
+                                raise proof.with_traceback(None)
+                            fingerprint = proof
                             if fingerprint is None:
                                 failure_published = (
                                     await self.evaluator.base_refresh_failure_published(request)
@@ -3094,6 +3166,15 @@ class Worker:
                         pull_number=request.pull_number,
                         reason=job.reason,
                     )
+
+        async def refresh(wave: tuple[JobRequest, ...]) -> list[None | BaseException]:
+            proofs = await self.evaluator.base_refresh_fingerprints(
+                wave, preserving_sources, semaphore
+            )
+            return await asyncio.gather(
+                *(revoke(req, proof) for req, proof in zip(wave, proofs, strict=True)),
+                return_exceptions=True,
+            )
 
         next_page = job.listing_next_page
         last_number = job.listing_last_number
@@ -3170,10 +3251,20 @@ class Worker:
             observed_keys = {str(number) for number in observations}
             handled = {key: value for key, value in handled.items() if key in observed_keys}
             batch = sorted(requests, key=lambda request: request.pull_number)
-            outcomes = await asyncio.gather(
-                *(revoke(request) for request in batch),
-                return_exceptions=True,
-            )
+            outcomes: list[None | BaseException] = []
+            if any(request.reason == "push.repository_base" for request in batch):
+                # Pipeline a few groups so one slow proof doesn't idle other
+                # slots. All phases share the same per-pass concurrency bound.
+                waves = batched(batch, self.settings.authority_fanout_concurrency)
+                for window in batched(waves, 3):
+                    for result in await asyncio.gather(*(refresh(wave) for wave in window)):
+                        outcomes.extend(result)
+                    if any(isinstance(outcome, BaseException) for outcome in outcomes):
+                        break
+            else:
+                outcomes = await asyncio.gather(
+                    *(revoke(request) for request in batch), return_exceptions=True
+                )
             # Only checkpoint the successful contiguous prefix: later tasks
             # can finish first, but must never hide an earlier deferred PR.
             prefix_number = 0
