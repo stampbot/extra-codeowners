@@ -224,6 +224,19 @@ diagnostics and revalidates the PR and branch after collection. A match queues
 `base_branch_recheck` bound to the current shared-head generation without
 resetting the check.
 
+Suppose four PRs target `main` and all four passed. The worker reads each
+PR to confirm its target, then looks up the tip of `main` once for the
+group. It compares each PR's files and policy with its own audit and reads
+the PR again. Before keeping any matching successes, it checks the tip of
+`main` a second time. If the branch moved, none of those successes qualify.
+
+Each group starts with fresh branch reads. The worker can overlap up to
+three groups, but they share the same
+[`EXTRA_CODEOWNERS_AUTHORITY_FANOUT_CONCURRENCY` limit](../reference/runtime-settings.md#queue-and-reconciliation-settings).
+A slow PR in one group can leave a slot free for another group. The worker
+records progress in PR order, so a retry still picks up the first PR that
+didn't finish.
+
 A confirmed head whose audit records a failure skips that comparison, because
 keeping a failure can't let anything merge. Fan-out reads the pull request
 and its check instead. If the pull request is still open on that head, and
