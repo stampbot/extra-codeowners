@@ -361,7 +361,7 @@ required_labels = ["autoapprove"]
         self.checks.append(
             {"repository": repository, "head_sha": head_sha, "name": check_name, **values}
         )
-        return 99
+        return len(self.checks)
 
     async def has_check_run(
         self,
@@ -398,7 +398,11 @@ required_labels = ["autoapprove"]
         head_sha: str,
         check_name: str,
     ) -> int | None:
-        return 99 if self.checks else None
+        # Each recorded write has a one-based ID scoped to its commit.
+        for index in reversed(range(len(self.checks))):
+            if self.checks[index].get("head_sha", HEAD) == head_sha:
+                return index + 1
+        return None
 
     async def check_run_is_completed(
         self,
@@ -417,14 +421,7 @@ required_labels = ["autoapprove"]
         check_name: str,
         **values: Any,
     ) -> None:
-        head_sha = next(
-            (
-                str(check["head_sha"])
-                for check in reversed(self.checks)
-                if isinstance(check.get("head_sha"), str)
-            ),
-            HEAD,
-        )
+        head_sha = self.checks[check_run_id - 1].get("head_sha", HEAD)
         self.checks.append(
             {
                 "repository": repository,
@@ -1049,6 +1046,65 @@ async def test_unenrolled_recovery_uses_five_reads_without_shared_head_discovery
         ("GET", check_path),
         ("GET", "/repos/example/project/git/ref/heads/main"),
         ("GET", "/repos/example/project/contents/.github/extra-codeowners.toml"),
+    ]
+
+
+# Verifies XCO-001, XCO-014.
+@pytest.mark.asyncio
+async def test_authority_reset_lists_existing_check_once_under_guard(
+    tmp_path: Path, private_key: str
+) -> None:
+    store = migrated_store(f"sqlite:///{tmp_path / 'authority-reset.db'}")
+    events: list[str] = []
+    original = store.acquire_check_write_guard
+
+    def acquire(*args: Any, **kwargs: Any) -> Any:
+        guard = original(*args, **kwargs)
+        events.append("guard_acquired")
+        return guard
+
+    store.acquire_check_write_guard = acquire  # type: ignore[method-assign]
+    record_guard_releases(store, events)
+    runtime = settings()
+    pull = await FakeGitHub(changed_path="uv.lock").get_pull(2, "example/project", 3)
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/access_tokens"):
+            return httpx.Response(
+                201,
+                json={
+                    "token": "test-token",
+                    "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+                },
+            )
+        events.append(f"{request.method} {path}")
+        if path.endswith("/pulls/3"):
+            return httpx.Response(200, json=pull)
+        if path.endswith("/check-runs"):
+            run = {"id": 99, "name": runtime.check_name, "app": {"id": 7}, "head_sha": HEAD}
+            return httpx.Response(200, json={"check_runs": [run]})
+        assert path.endswith("/check-runs/99")
+        payload = json.loads(request.content)
+        assert payload["status"] == "completed"
+        assert payload["conclusion"] == "failure"
+        assert payload["external_id"].endswith(f"example/project#3@{HEAD}")
+        return httpx.Response(200, json={"id": 99, **payload})
+
+    github = GitHubClient(7, private_key, transport=httpx.MockTransport(respond))
+    try:
+        service = EvaluationService(runtime, github, store)
+        request = JobRequest(2, "example/project", 3, "push.repository_base", HEAD)
+        assert await service.invalidate_for_trigger(request)
+    finally:
+        await github.close()
+        store.close()
+    assert events == [
+        "GET /repos/example/project/pulls/3",
+        "guard_acquired",
+        f"GET /repos/example/project/commits/{HEAD}/check-runs",
+        "PATCH /repos/example/project/check-runs/99",
+        "guard_released",
     ]
 
 
@@ -2360,6 +2416,58 @@ async def test_runtime_escape_hatch_is_disclosed_in_check(tmp_path: Path) -> Non
     assert "ALLOW_INSECURE_CHANGES" in github.checks[-1]["summary"]
 
 
+# Verifies XCO-001.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "outcome", ["approved", "repository_error", "organization_error", "invalid_repository"]
+)
+async def test_managed_review_overlaps_policy_reads(tmp_path: Path, outcome: str) -> None:
+    github = FakeGitHub(changed_path="uv.lock")
+    github.checks.append({"status": "completed", "conclusion": "success"})
+    store = migrated_store(f"sqlite:///{tmp_path / 'overlap.db'}")
+    original = github.get_regular_file_text
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+    reads: list[str] = []
+
+    async def read(installation_id: int, repository: str, path: str, **kwargs: Any) -> str | None:
+        if repository == "example/.github":
+            assert github.checks[-1]["status"] == "in_progress"
+            reads.append(repository)
+            started.set()
+            try:
+                if outcome == "repository_error":
+                    await asyncio.Event().wait()
+                if outcome in {"organization_error", "invalid_repository"}:
+                    raise GitHubError("organization read failed")
+            finally:
+                stopped.set()
+        elif path.endswith("extra-codeowners.toml"):
+            await asyncio.wait_for(started.wait(), timeout=2)
+            if outcome == "repository_error":
+                raise GitHubError("repository read failed")
+            if outcome == "invalid_repository":
+                return "not valid TOML"
+        return await original(installation_id, repository, path, **kwargs)
+
+    github.get_regular_file_text = read  # type: ignore[method-assign]
+    service = EvaluationService(settings(), github, store)  # type: ignore[arg-type]
+    claimed = job(store)
+    if outcome == "approved":
+        assert await service.evaluate_job(claimed)
+        assert github.checks[-1]["conclusion"] == "success"
+    elif outcome == "invalid_repository":
+        assert await service.evaluate_job(claimed)
+        assert github.checks[-1]["conclusion"] == "failure"
+        assert "invalid_policy" in github.checks[-1]["text"]
+    else:
+        with pytest.raises(GitHubError, match=outcome.replace("_error", " read failed")):
+            await service.evaluate_job(claimed)
+        assert github.checks[-1]["status"] == "in_progress"
+    assert reads == ["example/.github"]
+    assert stopped.is_set()
+
+
 @pytest.mark.asyncio
 async def test_disabled_repository_publishes_failing_check(tmp_path: Path) -> None:
     github = FakeGitHub(changed_path="uv.lock")
@@ -2915,7 +3023,7 @@ async def test_recorded_failure_that_github_does_not_show_revokes_before_evaluat
     github, store, worker = failing_pull_fanout(tmp_path)
     await publish_failure(github, store, worker)
     if visible == "interim":
-        await github.reset_check_run(2, "example/project", 99, "extra-codeowners")
+        await github.reset_check_run(2, "example/project", 1, "extra-codeowners")
     elif visible == "success":
         github.checks.append({"status": "completed", "conclusion": "success"})
     elif visible == "lookup_error":
@@ -4341,7 +4449,9 @@ async def test_failed_fast_revocation_keeps_newly_discovered_live_head_foregroun
     github.list_open_pulls = AsyncMock(  # type: ignore[attr-defined]
         return_value=[{"number": 3, "head": {"sha": "b" * 40}}]
     )
-    github.has_check_run = AsyncMock(side_effect=GitHubError("live check lookup failed"))  # type: ignore[method-assign]
+    github.existing_check_run_id = AsyncMock(  # type: ignore[method-assign]
+        side_effect=GitHubError("live check lookup failed")
+    )
     runtime = settings()
     worker = Worker(runtime, store, EvaluationService(runtime, github, store), "worker")  # type: ignore[arg-type]
 
