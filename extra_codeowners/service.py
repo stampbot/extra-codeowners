@@ -1126,6 +1126,7 @@ class EvaluationService:
         *,
         candidate_paths: frozenset[str] | None = None,
         read_target: RegularFileRead | None = None,
+        organization_read: asyncio.Task[OrganizationPolicy] | None = None,
     ) -> _Assessment:
         if not repository_policy.enabled:
             return _Assessment(
@@ -1156,11 +1157,14 @@ class EvaluationService:
             )
         )
         try:
-            organization = await self._load_organization_policy(
-                job.installation_id,
-                job.repository_full_name,
-                job.authority_generation,
-            )
+            if organization_read is None:
+                organization = await self._load_organization_policy(
+                    job.installation_id,
+                    job.repository_full_name,
+                    job.authority_generation,
+                )
+            else:
+                organization = await organization_read
         except OrganizationPolicyRepositoryUnavailableError as error:
             return _Assessment(_failure("organization_policy_repository_unavailable", str(error)))
         except (ValidationError, ValueError) as error:
@@ -1757,29 +1761,49 @@ class EvaluationService:
                     )
             return True
 
-        managed_check = await self.github.has_check_run(
-            job.installation_id,
-            job.repository_full_name,
-            head_sha,
-            self.settings.check_name,
-        )
-        if not managed_check:
-            if policy_present is not None:
-                enrolled = await policy_present(base_ref)
-            else:
-                policy_sha = await self.github.get_branch_head(
-                    job.installation_id, job.repository_full_name, base_ref
-                )
-                enrolled = (
-                    await self._repository_policy_text(
-                        job.installation_id, job.repository_full_name, policy_sha
-                    )
-                    is not None
-                )
-            if not enrolled:
-                return False
-
         details_url = pull.get("html_url") if isinstance(pull.get("html_url"), str) else None
+        external_id = f"{job.repository_full_name}#{job.pull_number}@{head_sha}"
+        title = "Re-evaluating CODEOWNER approvals"
+        summary = (
+            "New review or pull-request evidence arrived; approval is blocked pending "
+            "re-evaluation."
+        )
+        # Resolve the ID under the same guard as the reset. A managed head
+        # needs only one check listing, even if its policy has disappeared.
+        async with self._check_write_guard(job.installation_id, head_sha):
+            check_run_id = await self.github.existing_check_run_id(
+                job.installation_id, job.repository_full_name, head_sha, self.settings.check_name
+            )
+            if check_run_id is not None:
+                await self.github.reset_check_run(
+                    job.installation_id,
+                    job.repository_full_name,
+                    check_run_id,
+                    self.settings.check_name,
+                    title=title,
+                    summary=summary,
+                    details_url=details_url,
+                    external_id=external_id,
+                )
+                return True
+
+        # Probe enrollment outside the lock. The upsert must look again:
+        # another worker could have created the check in the meantime.
+        if policy_present is not None:
+            enrolled = await policy_present(base_ref)
+        else:
+            policy_sha = await self.github.get_branch_head(
+                job.installation_id, job.repository_full_name, base_ref
+            )
+            enrolled = (
+                await self._repository_policy_text(
+                    job.installation_id, job.repository_full_name, policy_sha
+                )
+                is not None
+            )
+        if not enrolled:
+            return False
+
         async with self._check_write_guard(job.installation_id, head_sha):
             await self.github.upsert_check_run(
                 job.installation_id,
@@ -1787,13 +1811,10 @@ class EvaluationService:
                 head_sha,
                 self.settings.check_name,
                 status="in_progress",
-                title="Re-evaluating CODEOWNER approvals",
-                summary=(
-                    "New review or pull-request evidence arrived; approval is blocked pending "
-                    "re-evaluation."
-                ),
+                title=title,
+                summary=summary,
                 details_url=details_url,
-                external_id=f"{job.repository_full_name}#{job.pull_number}@{head_sha}",
+                external_id=external_id,
             )
         return True
 
@@ -2047,43 +2068,62 @@ class EvaluationService:
                     "accepted authority change is still awaiting durable fan-out"
                 )
 
-            if policy_sha is None:
-                # Preserving rechecks retain the result while reading policy.
-                # Invalid content publishes failure; unavailable content makes
-                # the failed recheck revoke-first before its retry.
-                policy_sha = await self.github.get_branch_head(
-                    job.installation_id, job.repository_full_name, base_ref
-                )
-            read_target = self.github.regular_files_at(
-                job.installation_id, canonical_repository, policy_sha, retain=CODEOWNERS_LOCATIONS
-            )
-            repository_text = await read_target(self.settings.policy_path)
             expected_changed_files = _required_nonnegative_int(
                 pull.get("changed_files"), "pull_request.changed_files"
             )
-
             labels = _label_names(pull)
-            base_fingerprint = None
+            # Only speculate for an interactive refresh of an existing check.
+            # The repository decision still takes precedence over either read error.
+            organization_read = None
+            if (
+                managed_check
+                and job.work_class == "interactive"
+                and not scheduled_recheck
+                and expected_changed_files < MAX_PULL_FILES
+            ):
+                organization_read = asyncio.create_task(
+                    self._load_organization_policy(
+                        job.installation_id, job.repository_full_name, job.authority_generation
+                    )
+                )
             try:
-                repository_policy = (
-                    RepositoryPolicy()
-                    if repository_text is None
-                    else RepositoryPolicy.from_toml(repository_text)
-                )
-            except (ValidationError, ValueError) as error:
-                result = _failure("invalid_policy", str(error))
-            else:
-                assessment = await self._evaluate_current(
-                    job,
-                    pull,
-                    head_sha,
+                if policy_sha is None:
+                    # Preserving rechecks retain the result while reading policy.
+                    # Invalid content publishes failure; unavailable content makes
+                    # the failed recheck revoke-first before its retry.
+                    policy_sha = await self.github.get_branch_head(
+                        job.installation_id, job.repository_full_name, base_ref
+                    )
+                read_target = self.github.regular_files_at(
+                    job.installation_id,
+                    canonical_repository,
                     policy_sha,
-                    expected_changed_files,
-                    repository_policy,
-                    read_target=read_target,
+                    retain=CODEOWNERS_LOCATIONS,
                 )
-                result = assessment.result
-                base_fingerprint = assessment.base_fingerprint
+                repository_text = await read_target(self.settings.policy_path)
+                try:
+                    repository_policy = (
+                        RepositoryPolicy()
+                        if repository_text is None
+                        else RepositoryPolicy.from_toml(repository_text)
+                    )
+                except (ValidationError, ValueError) as error:
+                    assessment = _Assessment(_failure("invalid_policy", str(error)))
+                else:
+                    assessment = await self._evaluate_current(
+                        job,
+                        pull,
+                        head_sha,
+                        policy_sha,
+                        expected_changed_files,
+                        repository_policy,
+                        read_target=read_target,
+                        organization_read=organization_read,
+                    )
+            finally:
+                if organization_read is not None:
+                    organization_read.cancel()
+                    await asyncio.gather(organization_read, return_exceptions=True)
 
             # Close the check-after-race window: evidence collected for an old
             # head or base is never published as current.
@@ -2147,7 +2187,7 @@ class EvaluationService:
             return await self._publish_assessment(
                 job,
                 _CheckPublication(head_sha, base_ref, external_id, details_url, queue_admission),
-                _Assessment(result, base_fingerprint),
+                assessment,
             )
 
     async def _queue_admission_target(

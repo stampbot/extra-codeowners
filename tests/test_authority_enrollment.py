@@ -39,7 +39,9 @@ def authority_fixture(tmp_path: Path) -> tuple[QueueStore, Any, EvaluationServic
         return_value=[{"number": 3, "head": {"sha": HEAD}, "base": {"ref": "main"}}]
     )
     github.get_pull = AsyncMock(wraps=github.get_pull)  # type: ignore[method-assign]
-    github.has_check_run = AsyncMock(wraps=github.has_check_run)  # type: ignore[method-assign]
+    github.existing_check_run_id = AsyncMock(  # type: ignore[method-assign]
+        wraps=github.existing_check_run_id
+    )
     github.has_reconciliation_check = AsyncMock(  # type: ignore[method-assign]
         wraps=github.has_reconciliation_check
     )
@@ -92,7 +94,7 @@ async def test_unenrolled_authority_does_not_queue_duplicate_work(
     # Read enrollment once at the current branch, not the PR's stale base SHA.
     github.get_pull.assert_awaited_once_with(2, "example/project", 3)
     github.has_reconciliation_check.assert_awaited_once()
-    github.has_check_run.assert_not_awaited()
+    github.existing_check_run_id.assert_not_awaited()
     github.get_branch_head.assert_awaited_once_with(2, "example/project", "main")
     github.get_file_text.assert_awaited_once_with(
         2, "example/project", settings().policy_path, ref="c" * 40
@@ -257,7 +259,7 @@ async def test_large_unenrolled_fanout_does_not_create_a_second_queue(tmp_path: 
 
     assert github.get_pull.await_count == 1000
     assert github.has_reconciliation_check.await_count == 1000
-    github.has_check_run.assert_not_awaited()
+    github.existing_check_run_id.assert_not_awaited()
     assert github.get_branch_head.await_count == 1
     assert github.get_file_text.await_count == 1
     assert store.pending_count() == 0
@@ -375,13 +377,12 @@ async def test_failed_revocation_promotion_without_delivery_uses_authority_reser
     store, github, _, worker = authority_fixture(tmp_path)
     github.checks.append({"status": "completed", "conclusion": "success"})
     github.has_reconciliation_check.return_value = True
-    github.has_check_run.return_value = True
-    github.upsert_check_run = AsyncMock(side_effect=GitHubError("reset unavailable"))
+    github.reset_check_run = AsyncMock(side_effect=GitHubError("reset unavailable"))
 
     first = store.claim_authority("worker", 60)
     assert first is not None
     assert await worker._process_authority(first) == "completed"
-    assert github.upsert_check_run.await_count == 1
+    assert github.reset_check_run.await_count == 1
     with store.session() as session:
         promoted = session.scalar(select(EvaluationJob).where(EvaluationJob.pull_number == 3))
         assert promoted is not None
@@ -610,7 +611,7 @@ async def test_new_enrollment_reuses_policy_during_revocation(tmp_path: Path) ->
 
     github.get_pull.side_effect = current_pull
     github.has_reconciliation_check.return_value = False
-    github.has_check_run.return_value = False
+    github.existing_check_run_id.return_value = None
     claimed = store.claim_authority("worker", 60)
     assert claimed is not None
     assert await worker._process_authority(claimed) == "completed"

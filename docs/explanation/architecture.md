@@ -255,6 +255,11 @@ requires a current policy, and a published failure requires a managed check.
 In either case the worker skips a second PR and check lookup. Without proof
 it checks enrollment before it queues work.
 
+When the worker needs to reset a check, it holds the write lock for that
+commit while it looks up the check ID and updates the check. If there's no
+check, it releases the lock to check enrollment. Another worker could create
+the check in the meantime, so it looks again under the lock before creating one.
+
 Repository routes are mutable names, so each job also records the
 installation's authority epoch at enqueue time. A repository rename, transfer,
 or installation-owner change advances the epoch before rediscovery. Work under
@@ -309,11 +314,18 @@ membership, and policy.
 
 The worker reads the repository policy and CODEOWNERS at the same target
 commit. When the two paths share a directory, it checks that Git tree once.
-It reads CODEOWNERS while loading the organization policy. After checking
-installation access, the worker asks GitHub for the policy repository's
-default branch, commit and root tree in one GraphQL query. It walks that
-tree separately and reads the file at the returned commit. No tree
-evidence carries over to the next job.
+
+When a review triggers a refresh of an existing check, the worker starts
+reading both policies in parallel. If the repository policy is invalid or
+disabled, that decides the result and the worker cancels any outstanding
+organization read. For a new check or a background recheck, it waits for
+the repository policy before reading the organization policy alongside
+CODEOWNERS.
+
+After checking installation access, the worker asks GitHub for the organization
+policy repository's default branch, commit and root tree in one GraphQL query.
+It walks that tree separately and reads the file at the returned commit.
+No tree evidence carries over to the next job.
 
 The evaluator compares the target branch from the current pull request with
 the organization's optional [list of allowed targets](../reference/configuration.md#limit-the-branches-eligible-for-a-passing-check).

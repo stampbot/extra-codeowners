@@ -413,7 +413,6 @@ async def test_enrolled_pull_on_a_listed_branch_is_queued_for_its_base_recheck(
     store, github, _, worker = authority_fixture(tmp_path)
     github.checks.append({"status": "completed", "conclusion": "success"})
     github.has_reconciliation_check.return_value = True
-    github.has_check_run.return_value = True
     job = targeted_job(store, "main")
     branch_listings(github, {"main": [summary(3, "main")]})
     repository = repository_listing(github, [])
